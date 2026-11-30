@@ -116,7 +116,9 @@ data class Weather(
     }
 }
 
-private data class Place(val lat: Double, val lon: Double, val city: String, val fetchedAt: Long)
+private const val OLD_CACHE = "?"
+
+private data class Place(val lat: Double, val lon: Double, val city: String, val fetchedAt: Long, val country: String = "")
 
 /** Finds the approximate location from the IP address, then asks Open-Meteo for weather and sun times. */
 class WeatherRepository(private val prefs: Prefs) {
@@ -160,21 +162,22 @@ class WeatherRepository(private val prefs: Prefs) {
     private fun place(): Place {
         val cached = runCatching {
             val j = JSONObject(prefs.cachedPlace!!)
-            Place(j.getDouble("lat"), j.getDouble("lon"), j.getString("city"), j.getLong("at"))
+            Place(j.getDouble("lat"), j.getDouble("lon"), j.getString("city"), j.getLong("at"), if (j.has("cc")) j.getString("cc") else OLD_CACHE)
         }.getOrNull()
-        if (cached != null && System.currentTimeMillis() - cached.fetchedAt < 12 * HOUR) return cached
+        // A place cached before 2.1 has no country (needed for festivals): look it up once more.
+        if (cached != null && cached.country != OLD_CACHE && System.currentTimeMillis() - cached.fetchedAt < 12 * HOUR) return cached
 
         val fresh = runCatching {
             val j = JSONObject(httpGet("https://ipwho.is/"))
             check(j.optBoolean("success", true))
-            Place(j.getDouble("latitude"), j.getDouble("longitude"), j.optString("city"), System.currentTimeMillis())
+            Place(j.getDouble("latitude"), j.getDouble("longitude"), j.optString("city"), System.currentTimeMillis(), j.optString("country_code"))
         }.recoverCatching {
             val j = JSONObject(httpGet("https://ipapi.co/json/"))
-            Place(j.getDouble("latitude"), j.getDouble("longitude"), j.optString("city"), System.currentTimeMillis())
+            Place(j.getDouble("latitude"), j.getDouble("longitude"), j.optString("city"), System.currentTimeMillis(), j.optString("country_code"))
         }.getOrNull() ?: return cached ?: error("No location")
 
         prefs.cachedPlace = JSONObject()
-            .put("lat", fresh.lat).put("lon", fresh.lon).put("city", fresh.city).put("at", fresh.fetchedAt)
+            .put("lat", fresh.lat).put("lon", fresh.lon).put("city", fresh.city).put("at", fresh.fetchedAt).put("cc", fresh.country)
             .toString()
         return fresh
     }

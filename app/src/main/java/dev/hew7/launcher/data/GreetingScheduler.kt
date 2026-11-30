@@ -20,6 +20,7 @@ data class GreetingLine(val key: String, val text: String)
  */
 class GreetingScheduler(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("greetings", Context.MODE_PRIVATE)
+    private val prefs = Prefs(context)
 
     /** Call when the home screen comes back after being away. */
     fun onReturn(awayMillis: Long, now: LocalDateTime) {
@@ -34,7 +35,7 @@ class GreetingScheduler(context: Context) {
         val end = slotEnd(now)
 
         // Special day: leads the first slot of the day it's seen in.
-        Greetings.special(MonthDay.from(now))?.let { text ->
+        (Seasonal.greeting(prefs, now.toLocalDate()) ?: Greetings.special(MonthDay.from(now)))?.let { text ->
             if (sp.getString("special_day", null) != today) {
                 sp.edit().putString("special_day", today).apply()
                 setEvent("special", text, end)

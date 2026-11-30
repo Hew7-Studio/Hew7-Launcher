@@ -39,7 +39,11 @@ import dev.hew7.launcher.data.DeviceInfo
 import dev.hew7.launcher.data.GreetingScheduler
 import dev.hew7.launcher.data.NetKind
 import dev.hew7.launcher.data.NetworkLabel
+import dev.hew7.launcher.data.Festival
 import dev.hew7.launcher.data.Prefs
+import dev.hew7.launcher.data.Season
+import dev.hew7.launcher.data.Seasonal
+import dev.hew7.launcher.data.SeasonalMode
 import dev.hew7.launcher.data.Sky
 import dev.hew7.launcher.data.WallpaperRepository
 import dev.hew7.launcher.data.WeatherRepository
@@ -51,6 +55,13 @@ import dev.hew7.launcher.ui.gradeBrightness
 import dev.hew7.launcher.data.NowPlaying
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asImageBitmap
+import dev.hew7.launcher.ui.FestiveScene
+import dev.hew7.launcher.ui.SeasonalParticles
+import dev.hew7.launcher.ui.SaverTarget
+import dev.hew7.launcher.ui.SceneSurfaces
+import dev.hew7.launcher.ui.Miniature
+import dev.hew7.launcher.ui.miniFor
+import androidx.compose.ui.unit.dp
 import dev.hew7.launcher.ui.WeatherScene
 import dev.hew7.launcher.ui.gradeFor
 import dev.hew7.launcher.ui.moodFor
@@ -115,7 +126,14 @@ class WeatherDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 }
 
 /** Reads a system property. Blocking: call from Dispatchers.IO. */
-private fun debugProp(name: String): String? {
+/** Which night of Hanukkah it is (1–8); 8 outside Hanukkah (all candles, for a preview). */
+private fun hanukkahNight(date: java.time.LocalDate): Int {
+    val first = Festival.HANUKKAH.day(date.year) ?: Festival.HANUKKAH.day(date.year - 1) ?: return 8
+    val n = java.time.temporal.ChronoUnit.DAYS.between(first, date).toInt() + 2 // lit the evening before
+    return if (n in 1..8) n else 8
+}
+
+internal fun debugProp(name: String): String? {
     return runCatching {
         Runtime.getRuntime().exec(arrayOf("getprop", name)).inputStream.bufferedReader().use { it.readText().trim() }
     }.getOrNull()?.takeIf { it.isNotEmpty() }
@@ -224,10 +242,15 @@ internal fun DreamScreen(onSleep: () -> Unit) {
     // forces a weather animation. Only someone with ADB access can set debug.* properties.
     var debugSky by remember { mutableStateOf<Sky?>(null) }
     var debugNight by remember { mutableStateOf<Boolean?>(null) }
+    // Also `debug.hew7.festival DIWALI` and `debug.hew7.season WINTER`, to preview seasonal touches any day.
+    var debugFestival by remember { mutableStateOf<Festival?>(null) }
+    var debugSeason by remember { mutableStateOf<Season?>(null) }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             debugSky = debugProp("debug.hew7.sky")?.let { v -> Sky.entries.firstOrNull { it.name == v } }
             debugNight = debugProp("debug.hew7.night")?.toBooleanStrictOrNull()
+            debugFestival = debugProp("debug.hew7.festival")?.let { v -> Festival.entries.firstOrNull { it.name == v } }
+            debugSeason = debugProp("debug.hew7.season")?.let { v -> Season.entries.firstOrNull { it.name == v } }
         }
     }
     val night = debugNight ?: w?.isNightAt(now.toLocalTime()) ?: (now.hour < 7 || now.hour >= 19)
@@ -281,6 +304,33 @@ internal fun DreamScreen(onSleep: () -> Unit) {
         }
         // Calm: a little dimmer (TVs that set their backlight from the picture use less power).
         if (calm) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+        // Seasonal touches, under the clock and glass panels: today's festival scene, else the
+        // season's particles (not while it's raining or snowing). Calm holds them still.
+        val today = now.toLocalDate()
+        val festival = remember(today, debugFestival) {
+            debugFestival ?: if (prefs.seasonalMode == SeasonalMode.OFF) null else Seasonal.festival(prefs, today)
+        }
+        val season = remember(today, debugSeason) { debugSeason ?: Seasonal.season(prefs, today) }
+        when {
+            festival != null -> FestiveScene(
+                festival, running = !calm, nightsLit = hanukkahNight(today), target = SaverTarget,
+                // The decorations take on the picture's light: warm by day, cool and dimmer at night.
+                light = when {
+                    now.hour >= 23 || now.hour < 5 -> Color(0xFFB8B4C4)
+                    night -> Color(0xFFC9CCDD)
+                    else -> Color(0xFFFFF7EC)
+                },
+            )
+            season != null && effects && (debugSky ?: w?.sky) !in setOf(Sky.RAIN, Sky.SNOW, Sky.STORM) ->
+                SeasonalParticles(season, running = !calm, night = night, target = SaverTarget)
+        }
         WeatherScene(mood = mood, text = text, font = LauncherFont.from(prefs.font).family, effects = effects, calm = calm)
+        // A festive day's little resident sits on the glass box (bottom right); it sleeps when calm.
+        val mini = miniFor(festival, saver = true)
+        if (mini != null) {
+            Miniature(mini, running = !calm, size = 34.dp, scene = true, perch = {
+                SceneSurfaces.panels.maxByOrNull { it.top }?.translate(SceneSurfaces.off)
+            })
+        }
     }
 }

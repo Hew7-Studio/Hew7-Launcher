@@ -58,15 +58,20 @@ fun LauncherTheme(dark: Boolean, font: LauncherFont, content: @Composable () -> 
         lightColorScheme(primary = Color(0xFF1A73E8), surface = Color(0xFFF6F7FA), onSurface = Color(0xFF15161A))
     }
     MaterialTheme(colorScheme = scheme) {
-        // A soft drop shadow lifts the text off the wallpaper so it reads as sitting on top of the
-        // screen, in both themes (lighter and cooler in light mode so dark text doesn't look smudged).
-        val shadow = if (dark) {
-            Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 4f), blurRadius = 18f)
-        } else {
-            Shadow(Color(0xFF142032).copy(alpha = 0.32f), Offset(0f, 4f), blurRadius = 16f)
-        }
-        ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = font.family, shadow = shadow)) {
+        // No shadow by default: on buttons, pills and panels a text shadow shows as a grey box
+        // behind the words. Text that sits right on the wallpaper uses [wallpaperShadow].
+        ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = font.family)) {
             CompositionLocalProvider(LocalLauncherColors provides colors, content = content)
         }
     }
+}
+
+/**
+ * A soft drop shadow that lifts text sitting right on the wallpaper (in both themes: lighter and
+ * cooler in light mode so dark text doesn't look smudged). Only for text on the wallpaper itself.
+ */
+fun wallpaperShadow(dark: Boolean) = if (dark) {
+    Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 4f), blurRadius = 18f)
+} else {
+    Shadow(Color(0xFF142032).copy(alpha = 0.32f), Offset(0f, 4f), blurRadius = 16f)
 }

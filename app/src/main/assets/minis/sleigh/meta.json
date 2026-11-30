@@ -1,0 +1,1 @@
+{"ortho": 3.3, "anchor": [0.5692307692307692, 0.9], "clips": {"idle": {"frames": 24, "fps": 8, "cols": 8}, "walk": {"frames": 8, "fps": 8, "cols": 8}, "look": {"frames": 16, "fps": 8, "cols": 8}, "react": {"frames": 12, "fps": 8, "cols": 8}, "fly": {"frames": 8, "fps": 8, "cols": 8}}, "style": "1.2", "prototype": false, "source": "puppet+team", "size": 256}

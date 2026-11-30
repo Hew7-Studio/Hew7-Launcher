@@ -1,0 +1,80 @@
+{
+  "name": "Living Cinematic Miniatures",
+  "version": "1.2",
+  "guide": "docs/MINIATURE_STYLE_GUIDE.md",
+  "reference": {
+    "file": "tools/miniatures/reference/reindeer_lcm_reference.gif",
+    "subject": "Reindeer with red collar and gold bells, three-quarter view facing right",
+    "note": "The visual benchmark every miniature is judged against. Kept out of the public repository (see .gitignore)."
+  },
+
+  "look": {
+    "anatomy": "realistic and endearingly young: head about 15-25% larger than adult proportion, rounder skull and forehead, short muzzle, slightly plump body, smaller antlers or horns than an adult, legs and joints anatomically correct; calm, relaxed expression",
+    "eyes": "moderately enlarged (about 115-125% of natural; bigger reads as staring), set into the head, warm coloured iris with a darker pupil (never solid black), a soft upper lid resting over the top of the eye, a few lashes, a soft sparkle (catch-light) and a lid line; the character looks gently at the world, not straight into the camera",
+    "surface": "highly detailed real fur, feathers, skin or scales: groomed hair with clumping and direction, never flat colour or noise only",
+    "finish": "premium sculpted collectible figurine: clean silhouette, crisp details, no toy plastic, no cartoon outlines",
+    "colour": "natural species colours, rich but believable; festive accessories may be saturated (red, gold, green)",
+    "forbidden": [
+      "procedural primitive bodies (spheres, tubes) in released assets",
+      "cartoon proportions, giant heads, outlines, flat shading",
+      "permanent scenery, ground planes or backgrounds baked into frames",
+      "text or logos on the character"
+    ]
+  },
+
+  "source_models": {
+    "required_for_release": true,
+    "formats": ["blend", "glb", "fbx"],
+    "location": "tools/miniatures/models/<name>/",
+    "must_have": ["sculpted mesh", "rig (armature) with named bones", "hair/feather grooming or fur cards", "licence file allowing commercial redistribution as rendered images"],
+    "prototype_marker": "Builds from primitives are allowed only for layout tests and are marked \"prototype\": true in meta.json; tools/miniatures/check.py refuses them for release."
+  },
+
+  "render": {
+    "engine": "CYCLES",
+    "samples": 128,
+    "denoise": true,
+    "view_transform": "AgX",
+    "look": "AgX - Punchy",
+    "exposure": 0.0,
+    "film_transparent": true,
+    "frame_px": 256,
+    "camera": {
+      "type": "ORTHO",
+      "yaw_deg": 18,
+      "pitch_deg": 6.8,
+      "facing": "right",
+      "margin": 0.06
+    },
+    "lights": [
+      { "name": "key",  "type": "AREA", "location": [1.2, -1.8, 2.4], "energy": 170, "size": 1.5, "color": [1.0, 0.93, 0.84] },
+      { "name": "rim",  "type": "AREA", "location": [-1.5, 1.4, 1.6], "energy": 150, "size": 1.0, "color": [0.82, 0.88, 1.0] },
+      { "name": "fill", "type": "AREA", "location": [1.5, -1.6, 0.8], "energy": 30,  "size": 2.0, "color": [1.0, 0.97, 0.94] }
+    ],
+    "world": { "color": [0.35, 0.33, 0.32], "strength": 0.35 }
+  },
+
+  "animation": {
+    "fps": 8,
+    "loop_seamless": true,
+    "secondary_motion": ["breathing (body 1-2%)", "blinks every 3-6 s", "ear flicks", "tail swish", "weight shift", "fur and accessory follow-through"],
+    "clips": {
+      "idle":  { "frames": 24, "loop": true,  "required": true,  "plays_for": "IDLE, SHAKE, FLICK", "must_include": "breathing, one blink near 3/4 through, an ear or tail movement" },
+      "walk":  { "frames": 8,  "loop": true,  "required": true,  "plays_for": "MOVE" },
+      "look":  { "frames": 16, "loop": false, "required": true,  "plays_for": "LOOK", "must_include": "head turns towards the viewer and back" },
+      "react": { "frames": 12, "loop": false, "required": true,  "plays_for": "REACT (weather pill selected)" },
+      "graze": { "frames": 16, "loop": false, "required": false, "plays_for": "PECK (eat, sniff, peck, preen)" },
+      "paw":   { "frames": 12, "loop": false, "required": false, "plays_for": "GROOM (paw, scratch, wash)" },
+      "fly":   { "frames": 8,  "loop": true,  "required": false, "plays_for": "FLY (sleigh lap)" }
+    }
+  },
+
+  "app": {
+    "asset_dir": "app/src/main/assets/minis/<name>/",
+    "format": "one WebP strip per clip (frames side by side), lossy with alpha, quality 82, alpha quality 90",
+    "meta": "meta.json: ortho (frame height in model units), anchor [x, y] of the feet as fractions of a frame from the top left, size (frame px), clips {name: {frames, fps}}",
+    "budget_kb_per_character": 900,
+    "display": "drawn by MiniSprites in app/src/main/java/dev/hew7/launcher/ui/Miniatures.kt; the app adds position, hop, shadow, shiver, sparkles and flips for direction",
+    "on_device_cost": "one bitmap draw per frame; no 3D on the TV"
+  }
+}

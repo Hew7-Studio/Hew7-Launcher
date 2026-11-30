@@ -8,6 +8,12 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import dev.hew7.launcher.data.AppEntry
+import dev.hew7.launcher.data.Festival
+import dev.hew7.launcher.data.FestivalRegion
+import dev.hew7.launcher.data.Hemisphere
+import dev.hew7.launcher.data.Season
+import dev.hew7.launcher.data.Seasonal
+import dev.hew7.launcher.data.SeasonalMode
 import dev.hew7.launcher.data.AppRepository
 import dev.hew7.launcher.data.GreetingLine
 import dev.hew7.launcher.data.GreetingScheduler
@@ -22,6 +28,7 @@ import dev.hew7.launcher.data.Wallpaper
 import dev.hew7.launcher.data.WallpaperRepository
 import dev.hew7.launcher.data.WallpaperSource
 import dev.hew7.launcher.data.WeatherRepository
+import dev.hew7.launcher.data.WhatsNew
 import dev.hew7.launcher.data.NowPlaying
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,6 +116,55 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     val weatherEffects = MutableStateFlow(prefs.weatherEffects)
 
+    // ---------- Seasonal touches ----------
+
+    /** Bumped whenever a seasonal setting changes, so the season and Settings recompute. */
+    val seasonal = MutableStateFlow(0)
+    val seasonalHomeEffects = MutableStateFlow(prefs.seasonalHomeEffects)
+
+    /** True until What's new in Settings has been seen for this version: shows the dot. */
+    val whatsNewUnseen = MutableStateFlow(WhatsNew.unseen(prefs))
+
+    fun markWhatsNewSeen() {
+        prefs.whatsNewSeen = WhatsNew.VERSION
+        whatsNewUnseen.value = false
+    }
+
+    /** Preview hook: `adb shell setprop debug.hew7.season WINTER` (only someone with ADB can set debug.*). */
+    private val debugSeason = MutableStateFlow<Season?>(null)
+
+    private val debugFestival = MutableStateFlow<Festival?>(null)
+
+    /** Today's festival, or null (none today, or Seasonal Touches set to seasons only or off). */
+    val festival: StateFlow<Festival?> = combine(now, seasonal, debugFestival) { t, _, dbg ->
+        if (prefs.seasonalMode == SeasonalMode.OFF) null else dbg ?: Seasonal.festival(prefs, t.toLocalDate())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Today's season, or null when Seasonal Touches are off. */
+    val season: StateFlow<Season?> = combine(now, weather, seasonal, debugSeason) { t, _, _, dbg ->
+        if (prefs.seasonalMode == SeasonalMode.OFF) null else dbg ?: Seasonal.season(prefs, t.toLocalDate())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setSeasonalMode(m: SeasonalMode) { prefs.seasonalMode = m; seasonal.value++ }
+
+    fun setSeasonalHomeEffects(on: Boolean) { prefs.seasonalHomeEffects = on; seasonalHomeEffects.value = on }
+
+    fun setHemisphere(h: Hemisphere) { prefs.hemisphere = h; seasonal.value++ }
+
+    /** A region's festivals (null: the country found from the internet address); clears single picks. */
+    fun setFestivalRegion(region: FestivalRegion?) {
+        prefs.festivalRegion = region?.name
+        prefs.festivals = null
+        seasonal.value++
+    }
+
+    /** Switches one festival on or off; from then on the picks are kept one by one. */
+    fun setFestival(f: Festival, on: Boolean) {
+        val current = Seasonal.enabled(prefs)
+        prefs.festivals = if (on) current + f else current - f
+        seasonal.value++
+    }
+
     /** The TV's screensaver delay in ms (Settings.System.SCREEN_OFF_TIMEOUT). */
     val screensaverDelay = MutableStateFlow(readScreensaverDelay())
 
@@ -141,6 +197,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshApps()
         refreshNowPlaying()
+        viewModelScope.launch {
+            debugSeason.value = withContext(Dispatchers.IO) {
+                dev.hew7.launcher.dream.debugProp("debug.hew7.season")?.let { v -> Season.entries.firstOrNull { it.name == v } }
+            }
+            debugFestival.value = withContext(Dispatchers.IO) {
+                dev.hew7.launcher.dream.debugProp("debug.hew7.festival")?.let { v -> Festival.entries.firstOrNull { it.name == v } }
+            }
+        }
         viewModelScope.launch {
             while (true) {
                 now.value = LocalDateTime.now()

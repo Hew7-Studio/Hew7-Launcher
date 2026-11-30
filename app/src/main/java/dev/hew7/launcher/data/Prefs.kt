@@ -128,6 +128,44 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("hew7tv_placed", false)
         set(v) = sp.edit().putBoolean("hew7tv_placed", v).apply()
 
+    /** Seasonal Touches: seasons and festive days, seasons only, or off. */
+    var seasonalMode: SeasonalMode
+        get() = enumOr(sp.getString("seasonal", null), SeasonalMode.AUTO)
+        set(v) = putString("seasonal", v.name)
+
+    /** Moving seasonal effects on the home screen too (off: only the season's tint there). */
+    var seasonalHomeEffects: Boolean
+        get() = sp.getBoolean("seasonal_home_fx", true)
+        set(v) = sp.edit().putBoolean("seasonal_home_fx", v).apply()
+
+    var hemisphere: Hemisphere
+        get() = enumOr(sp.getString("hemisphere", null), Hemisphere.AUTO)
+        set(v) = putString("hemisphere", v.name)
+
+    /** A FestivalRegion name, or null to follow the country the weather lookup finds. */
+    var festivalRegion: String?
+        get() = sp.getString("festival_region", null)
+        set(v) = putString("festival_region", v)
+
+    /** Festivals picked one by one, or null to use the region's list. */
+    var festivals: Set<Festival>?
+        get() = sp.getString("festivals", null)?.split(',')?.mapNotNull { n -> Festival.entries.firstOrNull { it.name == n } }?.toSet()
+        set(v) = putString("festivals", v?.joinToString(",") { it.name })
+
+    /** The WhatsNew.VERSION last seen in Settings; lower shows the "new" dot. */
+    var whatsNewSeen: Int
+        get() = sp.getInt("whats_new_seen", 0)
+        set(v) = sp.edit().putInt("whats_new_seen", v).apply()
+
+    /** The WhatsNew.VERSION whose dot started showing, and when (ms), so it can stop after 14 days. */
+    var whatsNewSinceVersion: Int
+        get() = sp.getInt("whats_new_since_ver", 0)
+        set(v) = sp.edit().putInt("whats_new_since_ver", v).apply()
+
+    var whatsNewSince: Long
+        get() = sp.getLong("whats_new_since", 0L)
+        set(v) = sp.edit().putLong("whats_new_since", v).apply()
+
     private fun putString(key: String, value: String?) = sp.edit().putString(key, value).apply()
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =

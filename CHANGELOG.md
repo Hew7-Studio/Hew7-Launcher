@@ -1,5 +1,56 @@
 # Hew7 changelog
 
+## 2.1.0 (seasonal touches)
+
+**New Settings:** five sections across the top, in the Machine Room's style: Look, Home,
+Screensaver, Quick Settings and About, with each section's settings below in two columns.
+Seasonal touches is a page inside Look, and Remote buttons a page inside Quick Settings.
+
+**Settings change only on purpose:** moving around Settings never changes anything. Press OK on a
+setting, pick with Left and Right, then OK keeps it and Back puts it back.
+
+**About:** the Hew7 logo and version, then What's new, All features, Privacy, Security, Licences,
+and Help and feedback, each a short page to read. What's new covers only this version, for 14 days
+after the update; then its features move into All features. A small dot on the weather pill (and
+the Settings button, which reads "What's new") points to it until it has been read.
+
+**Seasons:** the home screen takes on the season: a fresh tint and drifting petals in spring,
+fireflies on summer evenings, an amber tint and falling leaves in autumn, a cool tint and snow in
+winter. Leaves and petals are rendered in 3D and turn as they fall, and everything stays subtle.
+The season follows your hemisphere (from the weather location, or chosen).
+
+**Festive days:** on the screensaver, simple decorations peek in along the top for Christmas, New
+Year, Diwali, Hanukkah and Lunar New Year; Halloween has a moon and bats, Eid a crescent moon and
+stars, each with its own greeting. Christmas runs from 20 to 31 December and New Year through the
+first week of January.
+
+**Festivals for where you live:** Hew7 picks the main festivals for the country the weather lookup
+finds (India: Diwali, Holi, Eid, Christmas and New Year; UK: Christmas, New Year and Halloween; and
+so on). Choose another region in Settings › Look › Seasonal touches, or switch single festivals on
+and off there. That page also has Seasonal touches (Auto, Seasons only, Off), On the home screen
+(Tint and effects, or Tint only) and Hemisphere.
+
+**Things settle:** after two minutes without a button press, falling snow, leaves and petals come
+to rest on the dock, the weather pill and the screensaver's clock, text and glass. Any button shakes
+them off, strong gusts sweep them away, and the weather pill shivers itself clear if they start to
+cover its temperature.
+
+**Festive visitors:** on festival days a little visitor sits on the weather pill and a small scene
+plays on the screensaver: a reindeer and Santa's sleigh at Christmas, a penguin at New Year, a barn
+owl beside a diya at Diwali, a cat in a witch's hat at Halloween, a lion dancer at Lunar New Year, a
+camel at Eid, a painted elephant at Holi and a dreidel at Hanukkah. They are rendered in 3D, breathe,
+blink and look up when you press a button.
+
+**Smoother dock:** hold Left or Right to glide through your apps, with the click on every app; the
+dock stops cleanly at the first and last app.
+
+**Cleaner glass:** buttons and pills (Open, Close all apps, the dock's names) lost their grey
+shadows, and the weather pill opens in the same glass as Settings and the Machine Room. The weather
+pill now lines up with the top of the clock.
+
+**Fixed:** holding Left on the first app in the dock could restart Hew7; Settings could open on the
+first category when it was meant to open on Quick Settings.
+
 ## 2.0.2 — 24 November 2026 (security hardening)
 
 **Running Apps closed the wrong app:** the list re-sorted itself by memory every few seconds, so

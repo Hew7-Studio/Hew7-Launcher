@@ -1,5 +1,7 @@
 package dev.hew7.launcher.ui
 
+import androidx.tv.material3.LocalTextStyle
+import androidx.tv.material3.ProvideTextStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -154,6 +156,9 @@ fun Spotlight(item: SpotlightItem?, ink: WallpaperInk, modifier: Modifier = Modi
                     Box(Modifier.fillMaxHeight().fillMaxWidth(p).background(c.text))
                 }
             }
+            // The buttons are solid: the home screen's text shadow (for reading over wallpaper) would
+            // show as a grey box behind their words.
+            ProvideTextStyle(LocalTextStyle.current.copy(shadow = null)) {
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Box(
                     Modifier.height(36.dp).background(if (darkInk) Color(0xFF13253A) else Color.White, RoundedCornerShape(50)).padding(horizontal = 20.dp),
@@ -173,6 +178,7 @@ fun Spotlight(item: SpotlightItem?, ink: WallpaperInk, modifier: Modifier = Modi
                         Text(label, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
+            }
             }
         }
     }

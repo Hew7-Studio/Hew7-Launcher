@@ -20,3 +20,9 @@ keystore.properties
 scripts/hew7-tv-backup-*.json
 scripts/*.apk
 scripts/platform-tools/
+
+# Miniatures: render output, licensed source models and the private visual reference stay local
+tools/miniatures/out/
+tools/miniatures/models/*/
+tools/miniatures/reference/
+**/__pycache__/

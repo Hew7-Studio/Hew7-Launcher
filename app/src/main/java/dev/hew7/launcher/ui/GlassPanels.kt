@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -55,10 +57,13 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -127,6 +132,11 @@ import dev.hew7.launcher.HomeViewModel
 import dev.hew7.launcher.R
 import dev.hew7.launcher.RemoteKeys
 import dev.hew7.launcher.data.DeviceInfo
+import dev.hew7.launcher.data.Festival
+import dev.hew7.launcher.data.FestivalRegion
+import dev.hew7.launcher.data.Hemisphere
+import dev.hew7.launcher.data.Seasonal
+import dev.hew7.launcher.data.SeasonalMode
 import dev.hew7.launcher.data.GreetingStyle
 import dev.hew7.launcher.data.Prefs
 import dev.hew7.launcher.data.RemoteAction
@@ -140,6 +150,7 @@ import dev.hew7.launcher.data.TempUnit
 import dev.hew7.launcher.data.ThemeMode
 import dev.hew7.launcher.data.TileStyle
 import dev.hew7.launcher.data.WallpaperSource
+import dev.hew7.launcher.data.WhatsNew
 import dev.hew7.launcher.dream.ScreensaverActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -151,6 +162,10 @@ import kotlin.math.roundToInt
 // weather pill's smoky glass, with a soft glow in the colour of what's selected.
 
 private val GlassShape = RoundedCornerShape(18.dp)
+
+/** Settings' sections, by position. */
+private const val QuickSection = 3
+private const val AboutSection = 4
 
 /** Where a button is on the screen, so Hew7 Helper can show its progress right on it. */
 private class ScreenRect {
@@ -261,7 +276,7 @@ private sealed interface SRow {
     val name: String
 }
 
-/** Left and Right step through [options] one by one; each applies as you land on it. */
+/** After OK, Left and Right step through [options] one by one; each applies as you land on it. */
 private class StepRow(
     override val key: String,
     override val icon: ImageVector,
@@ -305,9 +320,9 @@ private class LinkRow(
 private class Category(val label: String, val blurb: String, val icon: ImageVector, val color: Color, val tint: Color, val rows: List<SRow>)
 
 /**
- * Settings: categories down the left, each in its own colour; the selected category's settings on
- * the right, each stepped through with Left and Right. Back goes from a setting to its category,
- * and from the categories closes the panel.
+ * Settings: five sections across the top (Look, Home, Screensaver, Quick Settings, About), each in
+ * its own colour, with the selected one's settings below in two columns. OK starts changing a
+ * setting; Back goes from a setting to its section, and from the sections closes the panel.
  */
 @Composable
 fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = false, onClose: () -> Unit) {
@@ -334,6 +349,14 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
     val helper = rememberHelperState()
     val network = remember { DeviceInfo.network(context).name }
     val versionName = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    // Seasonal touches: read straight from the settings, again whenever one changes.
+    val seasonalVersion by vm.seasonal.collectAsStateWithLifecycle()
+    val homeFx by vm.seasonalHomeEffects.collectAsStateWithLifecycle()
+    seasonalVersion
+    val country = Seasonal.country(prefs)
+    val countryName = country?.let { Locale("", it).getDisplayCountry(Locale.ENGLISH) }
+    val enabledFestivals = Seasonal.enabled(prefs)
+    val today = java.time.LocalDate.now()
 
     DisposableEffect(listening) {
         if (listening) {
@@ -373,41 +396,68 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
     }
     val seen = prefs.remoteSeen.map { n -> if (n.all { it.isDigit() }) RemoteButtons.name(n.toInt()) else n }.distinct()
 
-    val cats = listOf(
+    // Sub-pages: Seasonal touches (from Look), Remote buttons (from Quick Settings) and About's
+    // reading pages ("read:<row key>"). Back returns to the row that opened one.
+    var page by remember { mutableStateOf<String?>(null) }
+    // A row (by key) or a section tile ("tile:<i>") to move to once it has been drawn.
+    var focusTo by remember { mutableStateOf<String?>(null) }
+    val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
+    fun fr(key: String) = rowFocus.getOrPut(key) { FocusRequester() }
+    fun open(p: String, first: String) { page = p; note = null; focusTo = first }
+    val whatsNewUnseen by vm.whatsNewUnseen.collectAsStateWithLifecycle()
+    val newRecent = remember { WhatsNew.recent(prefs) }
+
+    val seasonalRows = listOf(
+        StepRow("s_mode", Icons.Rounded.AutoAwesome, "Seasonal touches", SeasonalMode.entries.map { it.label }, SeasonalMode.entries.indexOf(prefs.seasonalMode),
+            { vm.setSeasonalMode(SeasonalMode.entries[it]) }),
+        StepRow("s_home", Icons.Rounded.Image, "On the home screen", listOf("Tint and effects", "Tint only"), if (homeFx) 0 else 1,
+            { vm.setSeasonalHomeEffects(it == 0) }),
+        StepRow("s_hemi", Icons.Rounded.Public, "Hemisphere",
+            Hemisphere.entries.map { h -> if (h == Hemisphere.AUTO) "Auto (" + (if (Seasonal.locatedSouth(prefs)) "Southern" else "Northern") + ")" else h.label },
+            Hemisphere.entries.indexOf(prefs.hemisphere), { vm.setHemisphere(Hemisphere.entries[it]) }),
+        StepRow("s_region", Icons.Rounded.Place, "Festivals from",
+            listOf("Auto (" + (countryName ?: "your location") + ")") + FestivalRegion.entries.map { it.label },
+            prefs.festivalRegion?.let { r -> FestivalRegion.entries.indexOfFirst { it.name == r } + 1 }?.coerceAtLeast(0) ?: 0,
+            { vm.setFestivalRegion(if (it == 0) null else FestivalRegion.entries[it - 1]) }),
+    ) + Festival.entries.map { f ->
+        StepRow("f_${f.name}", Icons.Rounded.Celebration,
+            f.label + (f.next(today)?.let { " · " + it.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) } ?: ""),
+            listOf("Off", "On"), if (f in enabledFestivals) 1 else 0, { vm.setFestival(f, it == 1) })
+    }
+    val remoteRows = seen.map { name ->
+        val current = RemoteChoice.decode(prefs.remoteButton(name)) ?: RemoteChoice(RemoteAction.DEFAULT)
+        StepRow(
+            "b_$name", Icons.Rounded.RadioButtonChecked, RemoteButtons.label(name),
+            jobs.map { jobLabel(name, it) }, jobs.indexOf(current).coerceAtLeast(0),
+            { i ->
+                val ch = jobs[i]
+                prefs.setRemoteButton(name, if (ch.action == RemoteAction.DEFAULT) null else ch.encode())
+                remoteVersion++
+            },
+        )
+    } + LinkRow("add", Icons.Rounded.Add, "Add a button", if (listening) "Press a button…" else "Press one") { listening = !listening }
+
+    val sections = listOf(
         Category(
-            "Appearance", "How Hew7 looks", Icons.Rounded.AutoAwesome, Color(0xFFC58AF9), Color(0xFF7B4BC4),
+            "Look", "Theme, font, wallpapers", Icons.Rounded.Palette, Color(0xFFC58AF9), Color(0xFF7B4BC4),
             listOf(
                 StepRow("theme", Icons.Rounded.Palette, "Theme", ThemeMode.entries.map { it.label }, ThemeMode.entries.indexOf(theme), { vm.setThemeMode(ThemeMode.entries[it]) }),
                 StepRow("font", Icons.Rounded.TextFields, "Font", LauncherFont.entries.map { it.label }, LauncherFont.entries.indexOf(font), { vm.setFont(LauncherFont.entries[it]) }, faces = LauncherFont.entries.map { it.family }),
-                StepRow("greet", Icons.Rounded.EmojiEmotions, "Greetings", GreetingStyle.entries.map { it.label }, GreetingStyle.entries.indexOf(greeting), { vm.setGreetingStyle(GreetingStyle.entries[it]) }),
-                StepRow("temp", Icons.Rounded.Thermostat, "Temperature", listOf("Celsius (°C)", "Fahrenheit (°F)"), TempUnit.entries.indexOf(unit), { vm.setTempUnit(TempUnit.entries[it]) }),
                 StepRow("wall", Icons.Rounded.Image, "Wallpapers", WallpaperSource.entries.map { it.label }, WallpaperSource.entries.indexOf(source), { vm.setWallpaperSource(WallpaperSource.entries[it]) }),
                 StepRow("every", Icons.Rounded.Schedule, "Change every", WallpaperIntervals.map { minutesLabel(it) }, WallpaperIntervals.indexOf(minutes).coerceAtLeast(0), { vm.setWallpaperMinutes(WallpaperIntervals[it]) }),
                 SlideRow("panels", Icons.Rounded.Contrast, "Panel glass", panelAlpha, PanelRange, "Clear", "Solid") { vm.setPanelAlpha(it) },
+                LinkRow("seasonal", Icons.Rounded.Celebration, "Seasonal touches", prefs.seasonalMode.label) { open("seasonal", "s_mode") },
             ),
         ),
         Category(
-            "Dock", "Your apps", Icons.Rounded.GridView, Color(0xFF8AB4F8), Color(0xFF2F6FCF),
+            "Home", "Dock, greetings, weather", Icons.Rounded.GridView, Color(0xFF8AB4F8), Color(0xFF2F6FCF),
             listOf(
                 StepRow("tiles", Icons.Rounded.GridView, "App tiles", TileStyle.entries.map { it.label }, TileStyle.entries.indexOf(tiles), { vm.setTileStyle(TileStyle.entries[it]) }),
                 StepRow("names", Icons.Rounded.Label, "App names", listOf("Off", "On"), if (showNames) 1 else 0, { vm.setShowAppNames(it == 1) }),
                 SlideRow("dock", Icons.Rounded.Layers, "Dock glass", dockAlpha, DockRange, "None", "Solid") { vm.setDockAlpha(it) },
+                StepRow("greet", Icons.Rounded.EmojiEmotions, "Greetings", GreetingStyle.entries.map { it.label }, GreetingStyle.entries.indexOf(greeting), { vm.setGreetingStyle(GreetingStyle.entries[it]) }),
+                StepRow("temp", Icons.Rounded.Thermostat, "Temperature", listOf("Celsius (°C)", "Fahrenheit (°F)"), TempUnit.entries.indexOf(unit), { vm.setTempUnit(TempUnit.entries[it]) }),
             ),
-        ),
-        Category(
-            "Remote", "Settings, Input and Menu use Hew7 Helper", Icons.Rounded.SettingsRemote, Color(0xFFF28BB5), Color(0xFFB8487A),
-            seen.map { name ->
-                val current = RemoteChoice.decode(prefs.remoteButton(name)) ?: RemoteChoice(RemoteAction.DEFAULT)
-                StepRow(
-                    "b_$name", Icons.Rounded.RadioButtonChecked, RemoteButtons.label(name),
-                    jobs.map { jobLabel(name, it) }, jobs.indexOf(current).coerceAtLeast(0),
-                    { i ->
-                        val ch = jobs[i]
-                        prefs.setRemoteButton(name, if (ch.action == RemoteAction.DEFAULT) null else ch.encode())
-                        remoteVersion++
-                    },
-                )
-            } + LinkRow("add", Icons.Rounded.Add, "Add a button", if (listening) "Press a button…" else "Press one") { listening = !listening },
         ),
         Category(
             "Screensaver", "When the TV rests", Icons.Rounded.Bedtime, Color(0xFF7FD1AE), Color(0xFF2B8A6A),
@@ -431,7 +481,7 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
             ),
         ),
         Category(
-            "Quick Settings", "The TV's own settings", Icons.Rounded.Tv, Color(0xFFF5B14A), Color(0xFFB9781C),
+            "Quick Settings", "The TV, your remote, power", Icons.Rounded.Tv, Color(0xFFF5B14A), Color(0xFFB9781C),
             listOf(
                 LinkRow("display", Icons.Rounded.Tv, "Display & sound", "Open", displayRect) {
                     context.openSettingsEntry("Display and sound", "Display & sound", "Display and Sound", at = linkAnchor(displayRect))
@@ -442,123 +492,205 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
                 },
                 LinkRow("acc", Icons.Rounded.Accessibility, "Accessibility", "Open") { context.openAccessibilitySettings() },
                 LinkRow("apps", Icons.Rounded.Apps, "Apps", "Open") { context.openSetting(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) },
-                LinkRow("all", Icons.Rounded.Settings, "All settings", "Open") { context.openSetting() },
                 LinkRow("acct", Icons.Rounded.Person, "Accounts", "Open", accountsRect) {
                     context.openSettingsEntry("Accounts and sign-in", "Accounts & sign-in", "Accounts and Sign-In", at = linkAnchor(accountsRect))
                 },
+                LinkRow("remote", Icons.Rounded.SettingsRemote, "Remote buttons", when (seen.size) { 0 -> "Add one"; 1 -> "1 button"; else -> "${seen.size} buttons" }) {
+                    open("remote", remoteRows.first().key)
+                },
+                LinkRow("all", Icons.Rounded.Settings, "All TV settings", "Open") { context.openSetting() },
                 StepRow("power", Icons.Rounded.PowerSettingsNew, "Power", listOf("Sleep", "Restart", "Shut down"), 0, {}, confirm = { power(it) },
                     buttonIcons = listOf(Icons.Rounded.Bedtime, Icons.Rounded.RestartAlt, Icons.Rounded.PowerSettingsNew), buttonRects = powerRects),
             ),
         ),
         Category(
             "About", "Hew7 $versionName", Icons.Rounded.Info, Color(0xFF9AA4B2), Color(0xFF5B6576),
-            listOf(
-                LinkRow("ver", Icons.Rounded.Info, "Version", versionName) { note = context.getString(R.string.copyright) },
-                LinkRow("priv", Icons.Rounded.Shield, "Privacy", "Read") {
-                    note = "No account, ads or analytics; your settings stay on this TV. The weather uses your approximate location from your " +
-                        "internet address (ipwho.is, ipapi.co) and Open-Meteo. Wallpapers come from Bing or Picsum. Now playing stays on the TV."
-                },
-                LinkRow("cred", Icons.Rounded.Favorite, "Credits", "Read") {
-                    note = "Weather by Open-Meteo.com (CC BY 4.0). Fonts under the SIL Open Font License. Built with AndroidX, Jetpack Compose, Kotlin, Coil and OkHttp."
-                },
-            ),
+            // What's new only for the 14 days after an update; then its features join All features.
+            (if (newRecent) listOf(LinkRow("a_new", Icons.Rounded.NewReleases, "What's new", if (whatsNewUnseen) "New" else "Read") { open("read:a_new", "t:0") }) else emptyList()) +
+                listOf(
+                    LinkRow("a_all", Icons.Rounded.GridView, "All features", "Read") { open("read:a_all", "t:0") },
+                    LinkRow("a_priv", Icons.Rounded.Shield, "Privacy", "Read") { open("read:a_priv", "t:0") },
+                    LinkRow("a_sec", Icons.Rounded.Shield, "Security", "Read") { open("read:a_sec", "t:0") },
+                    LinkRow("a_lic", Icons.Rounded.Favorite, "Licences", "Read") { open("read:a_lic", "t:0") },
+                    LinkRow("a_help", Icons.Rounded.Info, "Help & feedback", "Read") { open("read:a_help", "t:0") },
+                ),
         ),
     )
+    val subPages = mapOf(
+        "seasonal" to Category("Seasonal touches", "Seasons and festive days", Icons.Rounded.Celebration, Color(0xFFFF9F6E), Color(0xFFC4622D), seasonalRows),
+        "remote" to Category("Remote buttons", "Settings, Input and Menu use Hew7 Helper", Icons.Rounded.SettingsRemote, Color(0xFFF28BB5), Color(0xFFB8487A), remoteRows),
+    )
+    val reads = mapOf(
+        "a_new" to (WhatsNew.TITLE to WhatsNew.items),
+        "a_all" to ("All features" to WhatsNew.allFeatures(newRecent)),
+        "a_priv" to ("Privacy" to listOf(
+            WhatsNew.Item("No account, no tracking", "No account, ads or analytics. Your settings, and what apps played, stay on this TV; Now playing history is deleted after 14 days."),
+            WhatsNew.Item("What Hew7 asks for", "The weather from Open-Meteo, using your approximate location from your internet address (ipwho.is, ipapi.co). Wallpapers come from Bing or Picsum."),
+            WhatsNew.Item("Hew7 Helper", "It sees each remote button press so your buttons can do what you chose. Presses are never stored or sent."),
+        )),
+        "a_sec" to ("Security" to listOf(
+            WhatsNew.Item("Hew7 Helper", "It presses the TV's own buttons for you, such as Force stop when closing apps, and only when you ask."),
+            WhatsNew.Item("Downloads", "Wallpapers come only from Bing's own image paths or Picsum, and every reply Hew7 downloads is limited to 1 MB."),
+            WhatsNew.Item("Reporting a problem", "The security policy on Hew7's project page says how to report one privately."),
+        )),
+        "a_lic" to ("Licences" to listOf(
+            WhatsNew.Item("Hew7", context.getString(R.string.copyright)),
+            WhatsNew.Item("Weather", "Weather data by Open-Meteo.com, under CC BY 4.0."),
+            WhatsNew.Item("Fonts", "The fonts are under the SIL Open Font License."),
+            WhatsNew.Item("Libraries", "Built with AndroidX, Jetpack Compose, Kotlin, Coil and OkHttp, under the Apache License 2.0."),
+        )),
+        "a_help" to ("Help & feedback" to listOf(
+            WhatsNew.Item("Hew7 Helper stopped", "Android stops it whenever Hew7 is updated. Open the TV's Settings › Accessibility › Hew7 Helper and switch it off and on again."),
+            WhatsNew.Item("The TV's own home screen", "Run the undo script from Hew7's project page on your computer."),
+            WhatsNew.Item("Ideas and bugs", "Open an issue on Hew7's project page. A photo of the screen helps."),
+        )),
+    )
 
-    var cat by remember { mutableIntStateOf(if (startOnQuick) 4 else 0) }
-    val catFocus = remember { List(6) { FocusRequester() } }
-    val firstRow = remember { FocusRequester() }
+    val startCat = remember { if (startOnQuick) QuickSection else if (whatsNewUnseen) AboutSection else 0 }
+    var cat by remember { mutableIntStateOf(startCat) }
+    val tileFocus = remember { List(5) { FocusRequester() } }
+    // Android first focuses the first tile when the panel opens; ignore that until the panel's own
+    // starting section has had focus, or it would always open on Look.
+    var settled by remember { mutableStateOf(false) }
     var inRows by remember { mutableStateOf(false) }
-    val current = cats[cat]
+    // The row being changed (OK starts it), and how to put its old value back if Back cancels.
+    var editKey by remember { mutableStateOf<String?>(null) }
+    var restore by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val readKey = page?.takeIf { it.startsWith("read:") }?.removePrefix("read:")
+    val reading = readKey?.let { reads[it] }
+    val current = page?.let { subPages[it] } ?: sections[cat]
+    val firstKey = if (reading != null) "t:0" else current.rows.firstOrNull()?.key
+    // Opening What's new clears the dot on the weather pill and the Settings button.
+    LaunchedEffect(readKey) { if (readKey == "a_new") vm.markWhatsNewSeen() }
+    LaunchedEffect(focusTo) {
+        val k = focusTo ?: return@LaunchedEffect
+        delay(80)
+        runCatching { (if (k.startsWith("tile:")) tileFocus[k.removePrefix("tile:").toInt()] else fr(k)).requestFocus() }
+        focusTo = null
+    }
 
     GlassPanel(
         title = "Settings",
         icon = Icons.Rounded.Settings,
         alpha = alpha,
         accent = current.color,
-        width = 610.dp,
-        first = catFocus[cat],
-        detail = current.label,
+        width = 680.dp,
+        first = tileFocus[startCat],
+        detail = when {
+            reading != null -> "About › " + reading.first
+            page != null -> sections[cat].label + " › " + current.label
+            else -> sections[cat].label
+        },
         onBack = {
             when {
                 listening -> listening = false
-                inRows -> runCatching { catFocus[cat].requestFocus() }
+                editKey != null -> { restore?.invoke(); editKey = null; restore = null }
+                page != null -> { focusTo = readKey ?: page; page = null; note = null }
+                inRows -> focusTo = "tile:$cat"
                 else -> onClose()
             }
         },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Categories: moving onto one shows its settings; Right goes into them.
-            Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                cats.forEachIndexed { i, k ->
-                    CategoryItem(
-                        k, selected = i == cat,
-                        modifier = Modifier
-                            .focusRequester(catFocus[i])
-                            .onFocusChanged { if (it.isFocused) { cat = i; note = null } }
-                            .onPreviewKeyEvent { e ->
-                                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) {
-                                    runCatching { firstRow.requestFocus() }; true
-                                } else false
-                            },
-                        onClick = { runCatching { firstRow.requestFocus() } },
-                    )
-                }
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(max = 262.dp)
-                    .onFocusChanged { inRows = it.hasFocus }
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)) {
-                    Text(current.label, fontFamily = DisplayFont, fontWeight = FontWeight.Light, fontSize = 17.sp)
-                    Text(current.blurb, color = LocalLauncherColors.current.subtext, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
-                }
-                if (current.label in setOf("Remote", "Quick Settings", "Screensaver")) {
-                    HelperNotice(
-                        when (current.label) {
-                            "Remote" -> "The Settings, Input and Menu buttons, and app buttons inside other apps,"
-                            "Quick Settings" -> "Display and Sound, Accounts and Power (Restart, Shut Down)"
-                            else -> "Sleep After"
+        // The sections across the top; Down goes into the selected one's settings.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            sections.forEachIndexed { i, k ->
+                SectionTile(
+                    k, selected = i == cat, dimmed = editKey != null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(tileFocus[i])
+                        .onFocusChanged {
+                            if (!it.isFocused || (!settled && i != startCat)) return@onFocusChanged
+                            // Opening a page removes the row that had focus, and Android parks focus on
+                            // the first tile until the page's first row is ready: that isn't a choice.
+                            if (focusTo != null && !focusTo!!.startsWith("tile:")) return@onFocusChanged
+                            settled = true
+                            if (cat != i || page != null) { cat = i; page = null }
+                            note = null
+                        }
+                        .onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && firstKey != null) {
+                                focusTo = firstKey; true
+                            } else false
                         },
-                    )
+                    onClick = { focusTo = firstKey },
+                )
+            }
+        }
+        // Up from the top settings goes back to this section's tile, not whichever tile is above.
+        val upToTile = Modifier.onPreviewKeyEvent { e ->
+            if (editKey == null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { focusTo = "tile:$cat"; true } else false
+        }
+        Column(Modifier.padding(top = 10.dp).fillMaxWidth().onFocusChanged { inRows = it.hasFocus }) {
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)) {
+                Text(reading?.first ?: current.label, fontFamily = DisplayFont, fontWeight = FontWeight.Light, fontSize = 17.sp)
+                Text(
+                    if (reading != null) (if (readKey == "a_new") "Joins All features 14 days after the update" else "") else current.blurb,
+                    color = LocalLauncherColors.current.subtext, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
+                )
+            }
+            if (reading != null) {
+                Reader(reading.second, current.color, fr("t:0"), upToTile)
+            } else {
+                val helperFor = when (current.label) {
+                    "Remote buttons" -> "The Settings, Input and Menu buttons, and app buttons inside other apps,"
+                    "Quick Settings" -> "Display and Sound, Accounts and Power (Restart, Shut Down)"
+                    "Screensaver" -> "Sleep After"
+                    else -> null
                 }
-                // Up and Down stay inside the category: stop at the first and last setting rather
-                // than jumping to another category (Up still reaches the Hew7 Helper notice).
-                val noticeShown = helper != HelperState.RUNNING && current.label in setOf("Remote", "Quick Settings", "Screensaver")
-                val last = current.rows.lastIndex
-                current.rows.forEachIndexed { i, r ->
-                    val edges = Modifier.onPreviewKeyEvent { e ->
-                        e.type == KeyEventType.KeyDown &&
-                            ((i == last && e.key == Key.DirectionDown) || (i == 0 && !noticeShown && e.key == Key.DirectionUp))
+                helperFor?.let { Box(upToTile) { HelperNotice(it) } }
+                Column(Modifier.heightIn(max = 196.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (current === sections[AboutSection]) AboutHeader(versionName)
+                    // Two settings a line; Power's buttons get a line of their own.
+                    val lines = mutableListOf<MutableList<SRow>>()
+                    current.rows.forEach { r ->
+                        val wide = (r as? StepRow)?.confirm != null
+                        if (wide || lines.isEmpty() || lines.last().size == 2 || (lines.last().first() as? StepRow)?.confirm != null) lines += mutableListOf(r) else lines.last() += r
                     }
-                    SettingRow(r, current, edges.then(if (i == 0) Modifier.focusRequester(firstRow) else Modifier))
-                }
-                note?.let {
-                    Text(
-                        it, fontSize = 11.sp, color = LocalLauncherColors.current.text.copy(alpha = 0.88f),
-                        modifier = Modifier.padding(top = 4.dp).fillMaxWidth().clip(RowShape).background(Color.White.copy(alpha = 0.07f)).padding(10.dp),
-                    )
+                    lines.forEachIndexed { n, line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            line.forEach { r ->
+                                SettingRow(
+                                    r, current, Modifier.weight(1f).focusRequester(fr(r.key)).then(if (n == 0 && helperFor == null) upToTile else Modifier),
+                                    editing = editKey == r.key,
+                                    dimmed = editKey != null && editKey != r.key,
+                                    startEdit = { undo -> editKey = r.key; restore = undo },
+                                    endEdit = { editKey = null; restore = null },
+                                )
+                            }
+                            if (line.size == 1 && (line[0] as? StepRow)?.confirm == null) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    note?.let {
+                        Text(
+                            it, fontSize = 11.sp, color = LocalLauncherColors.current.text.copy(alpha = 0.88f),
+                            modifier = Modifier.padding(top = 4.dp).fillMaxWidth().clip(RowShape).background(Color.White.copy(alpha = 0.07f)).padding(10.dp),
+                        )
+                    }
                 }
             }
         }
         Text(
-            "▲ ▼ choose · ◀ ▶ step through options one by one · OK opens · Back to the categories",
+            when {
+                editKey != null -> "◀ ▶ change · OK keeps it · Back cancels"
+                reading != null -> "▲ ▼ choose · Back to About"
+                !inRows -> "◀ ▶ sections · ▼ into the settings · Back closes"
+                page != null -> "▲ ▼ ◀ ▶ move · OK changes or opens · Back to ${sections[cat].label}"
+                else -> "▲ ▼ ◀ ▶ move · OK changes or opens · Back to the sections"
+            },
             fontSize = 9.sp, color = LocalLauncherColors.current.subtext.copy(alpha = 0.75f), modifier = Modifier.padding(top = 9.dp),
         )
     }
 }
 
+/** A section across the top of Settings: its icon in its colour, its name and what's in it. */
 @Composable
-private fun CategoryItem(k: Category, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SectionTile(k: Category, selected: Boolean, dimmed: Boolean, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val fill by animateColorAsState(if (selected) k.color else Color.Transparent, tween(250), label = "ring")
+    val shown by animateFloatAsState(if (dimmed && !selected) 0.35f else 1f, tween(200), label = "dim")
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(34.dp).onFocusChanged { focused = it.isFocused },
+        modifier = modifier.height(40.dp).graphicsLayer { alpha = shown }.onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(RowShape),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.White),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
@@ -566,50 +698,130 @@ private fun CategoryItem(k: Category, selected: Boolean, modifier: Modifier, onC
         Row(
             Modifier
                 .fillMaxSize()
-                .background(
-                    if (selected) Brush.horizontalGradient(listOf(k.color.copy(alpha = 0.3f), k.color.copy(alpha = 0.08f))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)),
-                    RowShape,
-                )
+                .background(if (selected) k.color.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f), RowShape)
                 .border(1.5.dp, if (focused) Color.White.copy(alpha = 0.9f) else if (selected) k.color.copy(alpha = 0.6f) else Color.Transparent, RowShape)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(19.dp).clip(CircleShape).background(fill).border(2.5.dp, k.color, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(k.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+            Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(listOf(k.color, k.tint))), contentAlignment = Alignment.Center) {
+                Icon(k.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
             }
-            Text(k.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            Column(Modifier.padding(start = 7.dp)) {
+                Text(k.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(k.blurb, fontSize = 8.sp, color = LocalLauncherColors.current.subtext, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
 
-/** One setting: icon tile, name, and its control (◀ value ▶, a slider, or an Open link). */
+/** About's header: the Hew7 logo, name and version. */
 @Composable
-private fun SettingRow(r: SRow, k: Category, modifier: Modifier) {
+private fun AboutHeader(version: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.res.colorResource(R.color.icon_bg))) {
+            Image(androidx.compose.ui.res.painterResource(R.drawable.ic_hew7_fg), contentDescription = null, modifier = Modifier.fillMaxSize())
+        }
+        Column(Modifier.padding(start = 10.dp)) {
+            Text("Hew7", fontFamily = DisplayFont, fontWeight = FontWeight.Light, fontSize = 20.sp)
+            Text("Version $version", fontSize = 10.sp, color = LocalLauncherColors.current.subtext)
+        }
+    }
+}
+
+/** A reading page in About: topics down the left, the one you're on to the right. */
+@Composable
+private fun Reader(items: List<WhatsNew.Item>, color: Color, first: FocusRequester, topUp: Modifier) {
+    var at by remember(items) { mutableIntStateOf(0) }
+    val item = items.getOrNull(at) ?: return
+    Row(Modifier.height(196.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.width(190.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            items.forEachIndexed { i, it ->
+                TopicItem(
+                    it.name, selected = i == at, color,
+                    Modifier.then(if (i == 0) Modifier.focusRequester(first).then(topUp) else Modifier).onFocusChanged { f -> if (f.isFocused) at = i },
+                ) {}
+            }
+        }
+        Column(Modifier.weight(1f).padding(top = 2.dp)) {
+            Text(item.name, fontFamily = DisplayFont, fontWeight = FontWeight.Light, fontSize = 18.sp)
+            Text(item.text, fontSize = 11.5.sp, lineHeight = 17.sp, color = LocalLauncherColors.current.text.copy(alpha = 0.88f), modifier = Modifier.padding(top = 6.dp))
+            item.how?.let { Text(it, fontSize = 10.5.sp, lineHeight = 15.sp, color = LocalLauncherColors.current.subtext, modifier = Modifier.padding(top = 10.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun TopicItem(name: String, selected: Boolean, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().height(30.dp).onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(RowShape),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White, focusedContainerColor = Color.Transparent, focusedContentColor = Color.White),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(if (selected) color.copy(alpha = 0.18f) else Color.Transparent, RowShape)
+                .border(1.5.dp, if (focused) Color.White.copy(alpha = 0.85f) else Color.Transparent, RowShape)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/**
+ * One setting: icon tile, name, and its control (◀ value ▶, a slider, or an Open link). Moving onto
+ * a row never changes it: OK starts changing it ([editing]), Left and Right then step the value, OK
+ * keeps it and Back (in the panel) cancels.
+ */
+@Composable
+private fun SettingRow(
+    r: SRow,
+    k: Category,
+    modifier: Modifier,
+    editing: Boolean,
+    dimmed: Boolean,
+    startEdit: (undo: () -> Unit) -> Unit,
+    endEdit: () -> Unit,
+) {
     val c = LocalLauncherColors.current
     var focused by remember { mutableStateOf(false) }
     // Power keeps its own choice until OK.
     var powerPick by remember { mutableIntStateOf(0) }
     val step = r as? StepRow
     val index = if (step?.confirm != null) powerPick else step?.index ?: 0
+    val shown by animateFloatAsState(if (dimmed) 0.35f else 1f, tween(200), label = "dim")
     Surface(
         onClick = {
             when (r) {
                 is LinkRow -> r.onOpen()
-                is StepRow -> r.confirm?.invoke(powerPick) ?: r.onPick((r.index + 1) % r.options.size)
-                is SlideRow -> Unit
+                is StepRow -> when {
+                    r.confirm != null -> r.confirm.invoke(powerPick)
+                    editing -> endEdit()
+                    else -> { val was = r.index; startEdit { r.onPick(was) } }
+                }
+                is SlideRow -> if (editing) endEdit() else { val was = r.value; startEdit { r.onChange(was) } }
             }
         },
         modifier = modifier
             .fillMaxWidth()
             .height(34.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer { alpha = shown }
+            // Losing focus keeps whatever was chosen.
+            .onFocusChanged { focused = it.isFocused; if (!it.isFocused && editing) endEdit() }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // While changing, Up and Down stay on this row.
+                if (editing && (e.key == Key.DirectionUp || e.key == Key.DirectionDown)) return@onPreviewKeyEvent true
                 val d = when (e.key) {
                     Key.DirectionLeft -> -1
                     Key.DirectionRight -> 1
                     else -> return@onPreviewKeyEvent false
                 }
+                // Not changing: Left and Right move between the two columns (and back to the sections).
+                if (!editing && step?.confirm == null) return@onPreviewKeyEvent false
                 when (r) {
                     is StepRow -> {
                         val n = r.options.size
@@ -645,7 +857,7 @@ private fun SettingRow(r: SRow, k: Category, modifier: Modifier) {
                     if (focused) Brush.horizontalGradient(listOf(k.color.copy(alpha = 0.24f), Color.White.copy(alpha = 0.07f))) else Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.035f), Color.White.copy(alpha = 0.035f))),
                     RowShape,
                 )
-                .border(1.5.dp, if (focused) Color.White.copy(alpha = 0.85f) else Color.Transparent, RowShape)
+                .border(if (editing) 2.dp else 1.5.dp, if (editing) k.color else if (focused) Color.White.copy(alpha = 0.85f) else Color.Transparent, RowShape)
                 .padding(start = 6.dp, end = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -653,14 +865,15 @@ private fun SettingRow(r: SRow, k: Category, modifier: Modifier) {
                 Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(Brush.linearGradient(listOf(k.color, k.tint))),
                 contentAlignment = Alignment.Center,
             ) { Icon(r.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp)) }
-            Text(r.name, fontFamily = DisplayFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 9.dp).weight(1f))
+            Text(r.name, fontFamily = DisplayFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp).weight(1f))
             when (r) {
                 is StepRow -> if (r.confirm != null) {
                     ActionButtons(r.options, r.buttonIcons, r.buttonRects, index, focused, k.color)
                 } else {
-                    Stepper(r.options[index], index, r.options.size, r.faces?.getOrNull(index), focused, k.color)
+                    // The arrows light up only while changing, so they read as "you can step now".
+                    Stepper(r.options[index], index, r.options.size, r.faces?.getOrNull(index), editing, k.color)
                 }
-                is SlideRow -> Slider(r, focused, k.color)
+                is SlideRow -> Slider(r, editing, k.color)
                 is LinkRow -> Row(
                     Modifier.then(r.rect?.let { Modifier.onScreen(it) } ?: Modifier).height(24.dp).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape).background(Color.White.copy(alpha = 0.05f)).padding(start = 10.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -708,7 +921,7 @@ private fun Stepper(value: String, index: Int, count: Int, face: FontFamily?, fo
         Box(Modifier.size(20.dp).clip(CircleShape).background(arrow), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
         }
-        Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.width(112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = face, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (count <= 13) {
                 Row(Modifier.padding(top = 2.dp).height(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {

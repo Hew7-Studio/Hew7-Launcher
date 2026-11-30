@@ -70,10 +70,8 @@ object Greetings {
     fun special(day: MonthDay): String? = when (day) {
         MonthDay.of(1, 1) -> "Happy New Year. New year, new watchlist."
         MonthDay.of(2, 14) -> "Happy Valentine's Day. Rom-com night?"
-        MonthDay.of(10, 31) -> "Happy Halloween. Something spooky, perhaps?"
-        MonthDay.of(12, 24) -> "It's Christmas Eve. Cue the classics."
-        MonthDay.of(12, 25) -> "Merry Christmas. Grab the remote before anyone else does."
-        MonthDay.of(12, 31) -> "Last night of the year. Make it a good one."
+        // Christmas, Halloween, New Year's Eve and other festivals: Seasonal.greeting, so they
+        // follow the festivals switched on for where you live.
         else -> null
     }
 

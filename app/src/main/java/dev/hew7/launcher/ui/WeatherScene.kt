@@ -195,6 +195,18 @@ fun WeatherScene(
 
 private val CardCorner = 18.dp
 
+/**
+ * The screensaver's surfaces, shared with the seasonal effects so leaves, petals and snow can land
+ * on the clock, the text and the glass shapes: [tops] holds each pixel column's upward edges (in
+ * text coordinates) and [off] the current drift that moves them on screen.
+ */
+internal object SceneSurfaces {
+    @Volatile var tops: Array<IntArray> = emptyArray()
+    @Volatile var off: Offset = Offset.Zero
+    /** The glass shapes (weather pill, box), in text coordinates. */
+    @Volatile var panels: List<Rect> = emptyList()
+}
+
 /** Positions for a field of particles, plus a per-particle random "seed" in s. */
 private class Field(val n: Int) {
     val x = FloatArray(n)
@@ -282,6 +294,7 @@ private class WeatherSim(private val mood: SceneMood, private val effects: Boole
         ensureText(measurer, text, font)
         // A very slow, smooth drift (about two minutes there and back) so nothing burns into the screen.
         val off = Offset(sin(sec * 0.05f) * 12.dp.toPx(), sin(sec * 0.035f) * 6.dp.toPx())
+        SceneSurfaces.off = off
 
         if (effects) behindText(off)
         // Shade the lower half (light under dark letters, dark under light ones) so the clock reads.
@@ -440,6 +453,7 @@ private class WeatherSim(private val mood: SceneMood, private val effects: Boole
         iconSpots = spots
         panelTexts = inside
         panels = shapes
+        SceneSurfaces.panels = shapes
 
         val colon = text.time.indexOf(':') + 1
         minuteLeft = margin + if (colon in 1 until text.time.length) time.getBoundingBox(colon).left else 0f
@@ -513,6 +527,7 @@ private class WeatherSim(private val mood: SceneMood, private val effects: Boole
             if (cx * 2 < cols) tops[cx * 2] = arr
             if (cx * 2 + 1 < cols) tops[cx * 2 + 1] = arr
         }
+        SceneSurfaces.tops = tops
     }
 
     /** First text surface in this column below y, or -1. */

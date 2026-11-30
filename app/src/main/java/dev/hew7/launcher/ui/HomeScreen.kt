@@ -30,6 +30,7 @@ import dev.hew7.launcher.data.skyOf
 import dev.hew7.launcher.data.temperature
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.animateDpAsState
@@ -73,6 +74,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,6 +87,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -306,6 +312,20 @@ fun HomeScreen(vm: HomeViewModel) {
             val ambient by animateColorAsState(ambientTint(now, weather), tween(2_500), label = "ambient")
             Box(Modifier.fillMaxSize().background(ambient))
 
+            // Seasonal touches: the season's tint, and its slow particles unless set to tint only.
+            // They hold still while a panel is open or another app is in front.
+            val season by vm.season.collectAsStateWithLifecycle()
+            val whatsNew by vm.whatsNewUnseen.collectAsStateWithLifecycle()
+            val seasonFx by vm.seasonalHomeEffects.collectAsStateWithLifecycle()
+            val focused by vm.windowFocused.collectAsStateWithLifecycle()
+            season?.let { s ->
+                Box(Modifier.fillMaxSize().background(seasonTint(s)))
+                if (seasonFx) SeasonalParticles(
+                    s, running = focused && panel == Panel.NONE,
+                    night = weather?.isNightAt(now.toLocalTime()) ?: (now.hour < 7 || now.hour >= 19), target = HomeTarget,
+                )
+            }
+
             // A soft glow in the selected app's colour, behind the Spotlight.
             val glow by animateColorAsState(
                 if (showSpotlight) spotlight!!.accent.brighter().copy(alpha = if (c.dark) 0.5f else 0.28f) else Color.Transparent,
@@ -348,6 +368,7 @@ fun HomeScreen(vm: HomeViewModel) {
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 54.dp, top = 28.dp).graphicsLayer { alpha = clockShown },
                 )
                 TopRight(
+                    panelAlpha = panelAlpha,
                     weather = weather,
                     unit = tempUnit,
                     now = now,
@@ -357,7 +378,8 @@ fun HomeScreen(vm: HomeViewModel) {
                     onInputs = openInputs,
                     onSystem = { panel = Panel.SYSTEM },
                     onSettings = { settingsQuick = false; panel = Panel.SETTINGS },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 36.dp),
+                    badge = whatsNew,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 51.dp),
                 )
                 Column(
                     Modifier
@@ -391,6 +413,20 @@ fun HomeScreen(vm: HomeViewModel) {
                 )
                 }
                 }
+            }
+
+            // A festive day's little resident, on the weather pill; it reacts when the pill is selected.
+            val homeFestival by vm.festival.collectAsStateWithLifecycle()
+            val homeFx by vm.seasonalHomeEffects.collectAsStateWithLifecycle()
+            val windowFocused by vm.windowFocused.collectAsStateWithLifecycle()
+            val mini = miniFor(homeFestival, saver = false)
+            if (mini != null && homeFx && panel == Panel.NONE) {
+                Miniature(
+                    mini, running = windowFocused, size = 28.dp,
+                    perch = { SettleSurfaces.home["pill"] },
+                    poke = SettleSurfaces.pillPoke.longValue + SettleSurfaces.pillShake.longValue,
+                    watchInput = true,
+                )
             }
 
             if (showIntro) {
@@ -542,6 +578,7 @@ private fun ClockBlock(
  */
 @Composable
 private fun TopRight(
+    panelAlpha: Float,
     weather: Weather?,
     unit: TempUnit,
     now: LocalDateTime,
@@ -552,6 +589,8 @@ private fun TopRight(
     onInputs: () -> Unit,
     onSystem: () -> Unit,
     onSettings: () -> Unit,
+    /** Something new to see in Settings: a dot on the weather pill and the Settings button. */
+    badge: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalLauncherColors.current
@@ -577,24 +616,54 @@ private fun TopRight(
             CompositionLocalProvider(LocalLauncherColors provides ink.colors(theme, left = false)) {
                 CircleButton(Icons.Rounded.Input, "Inputs", ink.rightDark, onInputs)
                 CircleButton(Icons.Rounded.Memory, "Machine Room", ink.rightDark, onSystem)
-                CircleButton(Icons.Rounded.Settings, "Settings", ink.rightDark, onSettings)
+                Box {
+                    CircleButton(Icons.Rounded.Settings, if (badge) "What's new" else "Settings", ink.rightDark, onSettings)
+                    if (badge) NewDot(Modifier.align(Alignment.TopEnd))
+                }
             }
         }
-        WeatherPill(weather, unit, now, ink, Modifier.focusRequester(weatherFocus))
+        Box {
+            WeatherPill(weather, unit, now, ink, panelAlpha, Modifier.focusRequester(weatherFocus))
+            if (badge && !inGroup) NewDot(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp))
+        }
     }
+}
+
+/** A small "something new" dot, in the Seasonal orange with a white ring so it shows on any picture. */
+@Composable
+private fun NewDot(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(12.dp)
+            .shadow(3.dp, CircleShape)
+            .clip(CircleShape)
+            .background(Color.White)
+            .padding(2.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFFF8A4C)),
+    )
 }
 
 /** The glass weather pill: temperature and sky; selected, it opens to the next 5 hours and tomorrow. */
 @Composable
-private fun WeatherPill(weather: Weather?, unit: TempUnit, now: LocalDateTime, ink: WallpaperInk, modifier: Modifier = Modifier) {
+private fun WeatherPill(weather: Weather?, unit: TempUnit, now: LocalDateTime, ink: WallpaperInk, panelAlpha: Float, modifier: Modifier = Modifier) {
     val theme = LocalLauncherColors.current
-    val c = ink.colors(theme, left = false)
     var open by remember { mutableStateOf(false) }
-    // Smoky glass under light text, frosted glass under dark text.
-    val glass by animateColorAsState(if (ink.rightDark) Color(0x73FFFFFF) else Color(0x660A0E18), tween(900), label = "pillGlass")
+    // Closed: smoky glass under light text, frosted under dark text. Open: the same dark glass, light
+    // text, top highlight and border as the Settings and Machine Room panels.
+    val c = if (open) panelColors(theme) else ink.colors(theme, left = false)
+    val panelGlass = Color(0xFF0A0E18).copy(alpha = (0.35f + 0.4f * panelAlpha).coerceIn(0.5f, 0.8f))
+    val glass by animateColorAsState(if (open) panelGlass else if (ink.rightDark) Color(0x73FFFFFF) else Color(0x660A0E18), tween(if (open) 250 else 900), label = "pillGlass")
+    // When seasonal bits pile up on it, the pill shivers and shakes them off.
+    val shakeAt = SettleSurfaces.pillShake.longValue
+    val shake = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(shakeAt) { if (shakeAt > 0) { shake.snapTo(1f); shake.animateTo(0f, tween(800)) } }
     Surface(
         onClick = { open = !open },
-        modifier = modifier.onFocusChanged { open = it.isFocused }.animateContentSize(spring(dampingRatio = 0.85f, stiffness = 380f)),
+        modifier = modifier
+            .settleSurface("pill")
+            .graphicsLayer { translationX = kotlin.math.sin(shake.value * 38f) * 5.dp.toPx() * shake.value }
+            .onFocusChanged { open = it.isFocused; if (it.isFocused) SettleSurfaces.pillPoke.longValue = android.os.SystemClock.uptimeMillis() }.animateContentSize(spring(dampingRatio = 0.85f, stiffness = 380f)),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = glass,
@@ -604,11 +673,20 @@ private fun WeatherPill(weather: Weather?, unit: TempUnit, now: LocalDateTime, i
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), shape = RoundedCornerShape(18.dp)),
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(18.dp)),
+            // Focused means open: the panels' thin glass edge, not a heavy white ring.
+            focusedBorder = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), shape = RoundedCornerShape(18.dp)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Column(Modifier.padding(horizontal = 15.dp, vertical = 10.dp).width(if (open) 300.dp else 150.dp)) {
+        Column(Modifier.drawBehind {
+            if (!open) return@drawBehind
+            // The panels' fine highlight along the top edge.
+            val inset = 20.dp.toPx()
+            drawLine(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f), Color.Transparent), inset, size.width - inset),
+                Offset(inset, 0.5f), Offset(size.width - inset, 0.5f), 1.dp.toPx(),
+            )
+        }.padding(horizontal = 15.dp, vertical = 10.dp).width(if (open) 300.dp else 150.dp).onGloballyPositioned { SettleSurfaces.pillInfo = it.boundsInRoot() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(skyIcon(weather), contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(

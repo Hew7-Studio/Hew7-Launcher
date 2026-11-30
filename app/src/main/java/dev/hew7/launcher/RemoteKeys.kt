@@ -35,6 +35,8 @@ object RemoteKeys {
 
     /** Returns true if Hew7 used the press (it then goes no further). */
     fun onKey(event: KeyEvent): Boolean {
+        // Any press counts as activity: seasonal bits resting on the home screen shake off.
+        dev.hew7.launcher.ui.SettleSurfaces.lastInput = android.os.SystemClock.uptimeMillis()
         val code = event.keyCode
         when (event.action) {
             KeyEvent.ACTION_UP -> return used.remove(code)

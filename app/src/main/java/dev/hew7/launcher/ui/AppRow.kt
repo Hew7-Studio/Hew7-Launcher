@@ -1,5 +1,6 @@
 package dev.hew7.launcher.ui
 
+import androidx.tv.material3.LocalTextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -25,6 +26,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import kotlin.math.abs
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import android.view.SoundEffectConstants
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
@@ -138,6 +143,7 @@ fun AppSection(
 ) {
     val c = LocalLauncherColors.current
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
     val listState = rememberLazyListState()
     val tileFocus = remember { mutableMapOf<String, FocusRequester>() }
     val storeFocus = remember { FocusRequester() }
@@ -145,6 +151,9 @@ fun AppSection(
     LaunchedEffect(focusedPkg) { onSelected(focusedPkg) }
     var storeRevealed by remember { mutableStateOf(false) }
     var storeHadFocus by remember { mutableStateOf(false) }
+    // True while Left or Right is held down: the row then snaps along instead of gliding, so it keeps
+    // up with the repeating key (each new glide used to cancel the last one halfway, jerking the row).
+    var held by remember { mutableStateOf(false) }
 
     fun focusTile(pkg: String?) = scope.launch {
         delay(40)
@@ -169,6 +178,7 @@ fun AppSection(
 
     /** Glides the row so list item [index] is the first one in view. */
     suspend fun glideTo(index: Int) {
+        if (held) return
         val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
         if (item != null) {
             if (item.offset != 0) listState.animateScrollBy(item.offset.toFloat(), spring(dampingRatio = 1f, stiffness = 300f))
@@ -183,6 +193,26 @@ fun AppSection(
         when {
             pkg == playStore?.pkg -> glideTo(0)
             focusedIndex >= 0 -> glideTo(firstShown(focusedIndex) + storeSlot)
+        }
+    }
+
+    // While an arrow is held, the row follows the selection continuously (a smooth scroll that
+    // never restarts), instead of a new glide per step; on release it settles exactly.
+    val target by rememberUpdatedState(if (focusedIndex >= 0) firstShown(focusedIndex) + storeSlot else -1)
+    LaunchedEffect(held) {
+        if (!held) {
+            if (target >= 0) glideTo(target)
+            return@LaunchedEffect
+        }
+        while (held) {
+            withFrameNanos { }
+            val t = target
+            if (t < 0) continue
+            val vis = listState.layoutInfo.visibleItemsInfo
+            val step = if (vis.size > 1) (vis[1].offset - vis[0].offset).toFloat() else 0f
+            val px = vis.firstOrNull { it.index == t }?.offset?.toFloat()
+                ?: ((t - listState.firstVisibleItemIndex) * step - listState.firstVisibleItemScrollOffset)
+            if (abs(px) > 0.5f) listState.dispatchRawDelta(px * 0.22f)
         }
     }
 
@@ -341,6 +371,10 @@ fun AppSection(
                             else if (focusedPkg == app.pkg) focusedPkg = null
                         }
                         .onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyUp && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) {
+                                held = false
+                                return@onPreviewKeyEvent false
+                            }
                             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             when {
                                 moving -> when (e.key) {
@@ -355,7 +389,10 @@ fun AppSection(
                                     if (index != 0) goToFirst()
                                     true
                                 }
+                                // A held Left stops at the first app; only a fresh press opens the Play Store.
+                                e.key == Key.DirectionLeft && index == 0 && e.nativeKeyEvent.repeatCount > 0 -> true
                                 e.key == Key.DirectionLeft && index == 0 && playStore != null && !storeRevealed -> {
+                                    view.playSoundEffect(SoundEffectConstants.NAVIGATION_LEFT)
                                     storeRevealed = true
                                     // It opens just left of the first app, and the row glides to show it.
                                     scope.launch {
@@ -366,6 +403,30 @@ fun AppSection(
                                 }
                                 // The last app is the end of the row: Right stays on it.
                                 e.key == Key.DirectionRight && index == apps.lastIndex -> true
+                                // Left from the first app with the Play Store already open (or none): Android
+                                // moves to the Play Store tile, if there is one.
+                                e.key == Key.DirectionLeft && index == 0 -> false
+                                // The dock moves the selection itself (not Android's focus search, which
+                                // could pick the wrong tile while the row was gliding), one app per press.
+                                e.key == Key.DirectionRight || e.key == Key.DirectionLeft -> {
+                                    val target = index + if (e.key == Key.DirectionRight) 1 else -1
+                                    held = e.nativeKeyEvent.repeatCount > 0
+                                    // The TV's click: Android only plays it when it moves the selection itself.
+                                    view.playSoundEffect(if (e.key == Key.DirectionRight) SoundEffectConstants.NAVIGATION_RIGHT else SoundEffectConstants.NAVIGATION_LEFT)
+                                    val pkg = apps[target].pkg
+                                    scope.launch {
+                                        if (listState.layoutInfo.visibleItemsInfo.none { it.index == target + storeSlot }) {
+                                            listState.scrollToItem(firstShown(target) + storeSlot)
+                                        }
+                                        // The tile may need a frame to be laid out before it can take focus.
+                                        repeat(6) {
+                                            runCatching { tileFocus[pkg]?.requestFocus() }
+                                            if (focusedPkg == pkg) return@launch
+                                            delay(16)
+                                        }
+                                    }
+                                    true
+                                }
                                 else -> false
                             }
                         },
@@ -378,6 +439,7 @@ fun AppSection(
         if (movingPkg != null) {
             Text(
                 "Use ◀ ▶ to move, OK to finish",
+                style = LocalTextStyle.current.copy(shadow = wallpaperShadow(c.dark)),
                 color = c.subtext,
                 fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
@@ -513,7 +575,8 @@ private fun AppTile(
                     alpha = 0.82f + 0.18f * p.coerceAtMost(1f) - 0.06f * back
                 }
                 .then(if (moving) Modifier.border(2.5.dp, Color(0xFF8AB4F8), ringShape) else Modifier)
-                .padding(4.dp),
+                .padding(4.dp)
+                .settleSurface("tile:${app.pkg}"),
             shape = ClickableSurfaceDefaults.shape(shape),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Color.White,
@@ -570,6 +633,7 @@ private fun AppTile(
         // Every app's name (App names setting), or only the selected app's, as in the design.
         Text(
             label,
+            style = LocalTextStyle.current.copy(shadow = wallpaperShadow(c.dark)),
             color = c.text,
             fontSize = if (showName) 12.sp else 11.sp,
             fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,

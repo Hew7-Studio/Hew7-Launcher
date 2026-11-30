@@ -37,15 +37,18 @@ ads, no tracking.
   ~100% to almost nothing) and **Sleep After** puts the TV in standby.
 - **Machine Room:** live CPU, memory, storage and network gauges, plus **Running Apps** to close
   apps one at a time or all at once.
-- **Settings:** a compact glass panel with coloured categories (Appearance, Dock, Remote,
-  Screensaver, Quick Settings, About). Left and Right step through each setting's options one by
-  one, and each applies as you go.
+- **Seasonal touches:** the home screen follows the season (petals, fireflies, leaves, snow), and
+  on festive days the screensaver is simply decorated, with a little visitor by the weather pill.
+  Festivals follow where you live, or the region you choose.
+- **Settings:** a glass panel with five sections across the top (Look, Home, Screensaver, Quick
+  Settings, About). Nothing changes as you move around: OK on a setting, Left and Right to pick,
+  OK to keep or Back to cancel.
 - **Quick Settings:** Display and Sound, Network, Bluetooth and Remotes, Accessibility, Apps,
-  All Settings, Accounts, and **Power** (Sleep, Restart, Shut Down).
+  Accounts, Remote Buttons, All TV Settings, and **Power** (Sleep, Restart, Shut Down).
 - **Remote Buttons:** Hew7 reads each button's name from your TV, so any remote works. Set what
   Settings, Apps, Menu, colour and other buttons do; app buttons (Netflix, YouTube, Prime Video…)
   open their apps from anywhere.
-- Light: about 2.6 MB, ~100 MB of memory, and nothing drawn while idle.
+- Light: about 14 MB (most of it the festive visitors), ~100 MB of memory, and nothing drawn while idle.
 
 ## Install
 
