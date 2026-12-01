@@ -1,5 +1,10 @@
 # Hew7 changelog
 
+## 2.1.3 (time left)
+
+**Time left in Up next:** short videos near their end say "1 min left" instead of "0 min left",
+and a whole hour reads "1 h left".
+
 ## 2.1.2 (lighter in the background)
 
 **Less memory behind other apps:** Hew7 lets go of cached wallpapers, artwork and festive visitors

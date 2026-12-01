@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import dev.hew7.launcher.data.AppEntry
 import dev.hew7.launcher.data.MediaInfo
-import kotlin.math.roundToInt
 
 /** What Up next shows for one app: its Now playing, or when it was last used. */
 @Immutable
@@ -67,9 +66,14 @@ fun ago(time: Long, now: Long = System.currentTimeMillis()): String {
     }
 }
 
-private fun left(ms: Long): String {
-    val min = (ms / 60_000.0).roundToInt()
-    return if (min >= 60) "${min / 60} h ${min % 60} min left" else "$min min left"
+/** Rounds up: a Short with 20 s to go says "1 min left", not "0 min left". */
+internal fun left(ms: Long): String {
+    val min = (ms + 59_999) / 60_000
+    return when {
+        min < 60 -> "$min min left"
+        min % 60 == 0L -> "${min / 60} h left"
+        else -> "${min / 60} h ${min % 60} min left"
+    }
 }
 
 /**
