@@ -14,8 +14,7 @@ ads, no tracking.
 |---|---|
 | ![App dock and Spotlight](docs/screenshots/02-dock.jpg) | ![Weather for the next hours](docs/screenshots/05-weather.jpg) |
 | ![Settings](docs/screenshots/03-settings.jpg) | ![Machine Room](docs/screenshots/04-machine-room.jpg) |
-
-![Screensaver](docs/screenshots/06-screensaver.jpg)
+| ![What's new in Settings › About](docs/screenshots/07-whats-new.jpg) | ![Christmas on the screensaver](docs/screenshots/06-screensaver.jpg) |
 
 ## Features
 
