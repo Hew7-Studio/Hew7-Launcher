@@ -618,8 +618,13 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
             }
         }
         // Up from the top settings goes back to this section's tile, not whichever tile is above.
+        // Inside a page (Seasonal touches, Remote buttons, About's reading pages) Up stops at the top:
+        // only Back leaves a page.
         val upToTile = Modifier.onPreviewKeyEvent { e ->
-            if (editKey == null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) { focusTo = "tile:$cat"; true } else false
+            if (editKey == null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) {
+                if (page == null) focusTo = "tile:$cat"
+                true
+            } else false
         }
         Column(Modifier.padding(top = 10.dp).fillMaxWidth().onFocusChanged { inRows = it.hasFocus }) {
             Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)) {
@@ -638,7 +643,7 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
                     "Screensaver" -> "Sleep After"
                     else -> null
                 }
-                helperFor?.let { Box(upToTile) { HelperNotice(it) } }
+                helperFor?.let { Column(upToTile) { HelperNotice(it) } }
                 Column(Modifier.heightIn(max = 196.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (current === sections[AboutSection]) AboutHeader(versionName)
                     // Two settings a line; Power's buttons get a line of their own.
@@ -651,7 +656,7 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             line.forEach { r ->
                                 SettingRow(
-                                    r, current, Modifier.weight(1f).focusRequester(fr(r.key)).then(if (n == 0 && helperFor == null) upToTile else Modifier),
+                                    r, current, Modifier.weight(1f).focusRequester(fr(r.key)).then(if (n == 0 && (helperFor == null || helper == HelperState.RUNNING)) upToTile else Modifier),
                                     editing = editKey == r.key,
                                     dimmed = editKey != null && editKey != r.key,
                                     startEdit = { undo -> editKey = r.key; restore = undo },

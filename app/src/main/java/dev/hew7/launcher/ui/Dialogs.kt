@@ -116,7 +116,8 @@ internal fun MenuItem(
                 text,
                 focused,
                 fontSize = 14.sp,
-                style = textStyle,
+                // The item's own colour (dark on its light focused fill), not a panel's text colour.
+                style = textStyle.copy(color = androidx.compose.ui.graphics.Color.Unspecified),
                 modifier = Modifier.padding(start = if (icon != null) 12.dp else 0.dp).weight(1f),
             )
             if (value != null) Text(value, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp))

@@ -1,5 +1,14 @@
 # Hew7 changelog
 
+## 2.1.1 (Settings fixes)
+
+**Up in Settings:** Up from the top settings goes back to the section you're in, in every section
+(in Screensaver and Quick Settings it could land on another section). Inside a page (Seasonal
+touches, Remote buttons, or one of About's) Up stops at the top: Back leaves the page.
+
+**Hew7 Helper notice:** in Screensaver and Quick Settings its text no longer overlaps the Turn On
+Hew7 Helper button, and the button's name stays readable when it's selected.
+
 ## 2.1.0 (seasonal touches)
 
 **New Settings:** five sections across the top, in the Machine Room's style: Look, Home,
