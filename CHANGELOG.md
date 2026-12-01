@@ -1,5 +1,14 @@
 # Hew7 changelog
 
+## 2.1.2 (lighter in the background)
+
+**Less memory behind other apps:** Hew7 lets go of cached wallpapers, artwork and festive visitors
+when an app comes to the front, and keeps a smaller picture cache on the home screen, so the app
+you're watching has more room on a TV with 2 GB.
+
+**Close all apps:** in the Machine Room, the selected Close all apps button is no longer cut off at
+the bottom.
+
 ## 2.1.1 (Settings fixes)
 
 **Up in Settings:** Up from the top settings goes back to the section you're in, in every section

@@ -1062,13 +1062,15 @@ fun GlassMachineRoomPanel(vm: HomeViewModel, alpha: Float, onClose: () -> Unit) 
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 9.dp)) {
+                // The panel's scrolling area clips: no grow-on-focus, and room under the focus ring.
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 9.dp, bottom = 3.dp)) {
                     Surface(
                         onClick = { close(r.map { it.app.pkg }, closeAllRect.anchor(round = false, fill = Color.White, ink = Color(0xFF0B1624), stroke = Color(0xFF8AB4F8), label = true)) },
                         modifier = Modifier.onScreen(closeAllRect).height(30.dp),
                         shape = ClickableSurfaceDefaults.shape(CircleShape),
                         colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFFF5F5F7), contentColor = Color(0xFF0B1624), focusedContainerColor = Color.White, focusedContentColor = Color(0xFF0B1624)),
                         border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF8AB4F8)), shape = CircleShape)),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                     ) {
                         Row(Modifier.fillMaxHeight().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.RocketLaunch, contentDescription = null, tint = Color(0xFF0B1624), modifier = Modifier.size(14.dp))

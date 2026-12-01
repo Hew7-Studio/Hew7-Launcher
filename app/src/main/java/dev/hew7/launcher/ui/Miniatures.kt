@@ -110,6 +110,10 @@ class MiniSprites(val scene: Boolean, val ortho: Float, val anchorX: Float, val 
     companion object {
         private val cache = HashMap<String, MiniSprites>()
 
+        /** Drops the cached visitors (Hew7 went behind another app); they're read again when needed. */
+        @Synchronized
+        fun clear() = cache.clear()
+
         /** The rendered visitor from assets/minis/<name>/, or null if it has none (it's drawn instead). */
         @Synchronized
         fun load(context: Context, mini: Mini, scene: Boolean = false): MiniSprites? {

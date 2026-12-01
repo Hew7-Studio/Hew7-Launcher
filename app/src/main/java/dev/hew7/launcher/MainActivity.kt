@@ -78,6 +78,11 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        super.onStop()
+        (application as Hew7App).releaseCaches()
+    }
+
     // Remote buttons with a job on the home screen (Settings, Apps, Menu...); see RemoteKeys.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         RemoteKeys.onKey(event) || super.dispatchKeyEvent(event)

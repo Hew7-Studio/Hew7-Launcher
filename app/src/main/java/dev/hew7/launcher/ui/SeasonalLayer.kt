@@ -1255,6 +1255,11 @@ class BPiece(val img: ImageBitmap, val ow: Int, val oh: Int)
 object Backdrops {
     private val cache = HashMap<Festival, List<BPiece>?>()
 
+    /** Drops the cached pieces (Hew7 went behind another app); they're read again when needed. */
+    @Synchronized
+    fun clear() = cache.clear()
+
+    @Synchronized
     fun load(context: Context, festival: Festival): List<BPiece>? {
         val dir = when (festival) {
             Festival.CHRISTMAS -> "christmas"

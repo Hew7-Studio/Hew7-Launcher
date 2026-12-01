@@ -42,6 +42,7 @@
     </queries>
 
     <application
+        android:name=".Hew7App"
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
