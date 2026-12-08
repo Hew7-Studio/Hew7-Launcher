@@ -320,8 +320,9 @@ fun HomeScreen(vm: HomeViewModel) {
             val focused by vm.windowFocused.collectAsStateWithLifecycle()
             season?.let { s ->
                 Box(Modifier.fillMaxSize().background(seasonTint(s)))
+                // What falls follows the weather (see fallFor); the home screen has no rain or snow of its own.
                 if (seasonFx) SeasonalParticles(
-                    s, running = focused && panel == Panel.NONE,
+                    s, running = focused && panel == Panel.NONE, sky = weather?.sky, weatherDrawn = false,
                     night = weather?.isNightAt(now.toLocalTime()) ?: (now.hour < 7 || now.hour >= 19), target = HomeTarget,
                 )
             }

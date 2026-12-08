@@ -305,7 +305,7 @@ internal fun DreamScreen(onSleep: () -> Unit) {
         // Calm: a little dimmer (TVs that set their backlight from the picture use less power).
         if (calm) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
         // Seasonal touches, under the clock and glass panels: today's festival scene, else the
-        // season's particles (not while it's raining or snowing). Calm holds them still.
+        // season's particles. What falls follows the weather (see fallFor). Calm holds them still.
         val today = now.toLocalDate()
         val festival = remember(today, debugFestival) {
             debugFestival ?: if (prefs.seasonalMode == SeasonalMode.OFF) null else Seasonal.festival(prefs, today)
@@ -314,6 +314,7 @@ internal fun DreamScreen(onSleep: () -> Unit) {
         when {
             festival != null -> FestiveScene(
                 festival, running = !calm, nightsLit = hanukkahNight(today), target = SaverTarget,
+                sky = debugSky ?: w?.sky, weatherDrawn = effects,
                 // The decorations take on the picture's light: warm by day, cool and dimmer at night.
                 light = when {
                     now.hour >= 23 || now.hour < 5 -> Color(0xFFB8B4C4)
@@ -321,8 +322,8 @@ internal fun DreamScreen(onSleep: () -> Unit) {
                     else -> Color(0xFFFFF7EC)
                 },
             )
-            season != null && effects && (debugSky ?: w?.sky) !in setOf(Sky.RAIN, Sky.SNOW, Sky.STORM) ->
-                SeasonalParticles(season, running = !calm, night = night, target = SaverTarget)
+            season != null && effects ->
+                SeasonalParticles(season, running = !calm, sky = debugSky ?: w?.sky, weatherDrawn = true, night = night, target = SaverTarget)
         }
         WeatherScene(mood = mood, text = text, font = LauncherFont.from(prefs.font).family, effects = effects, calm = calm)
         // A festive day's little resident sits on the glass box (bottom right); it sleeps when calm.

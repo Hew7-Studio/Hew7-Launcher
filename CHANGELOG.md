@@ -1,5 +1,11 @@
 # Hew7 changelog
 
+## 2.1.4 (weather you can trust)
+
+**Falling things follow the weather:** snow only falls when it's really snowing, on the home screen
+and the screensaver, Christmas included. While it rains or storms, only rain shows: no snow, leaves,
+petals or powder. On dry winter days the home screen keeps its winter tint without falling snow.
+
 ## 2.1.3 (time left)
 
 **Time left in Up next:** short videos near their end say "1 min left" instead of "0 min left",

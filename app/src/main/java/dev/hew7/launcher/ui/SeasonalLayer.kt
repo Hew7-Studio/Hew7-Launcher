@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import dev.hew7.launcher.data.Festival
 import dev.hew7.launcher.data.Season
+import dev.hew7.launcher.data.Sky
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
@@ -701,6 +702,7 @@ private class SummerSim(private val night: Boolean) {
 
 // ---------- the composables ----------
 
+
 /**
  * The season's particles over the home screen or screensaver: petals in spring, fireflies on
  * summer nights (pollen by day), leaves in autumn, snow in winter. [running] false holds it still.
@@ -709,17 +711,20 @@ private class SummerSim(private val night: Boolean) {
 fun SeasonalParticles(
     season: Season,
     running: Boolean,
+    sky: Sky?,
+    weatherDrawn: Boolean,
     night: Boolean = true,
     target: SettleTarget = NoTarget,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
-    if (season == Season.SUMMER) {
+    if (season == Season.SUMMER && sky !in setOf(Sky.RAIN, Sky.STORM, Sky.SNOW)) {
         val sim = remember(night) { SummerSim(night) }
         val tick = frames(running) { sim.step(it) }
         Canvas(modifier) { tick; sim.draw(this) }
         return
     }
-    val kind = when (season) { Season.WINTER -> FallKind.SNOW; Season.SPRING -> FallKind.PETAL; else -> FallKind.LEAF }
+    val wanted = when (season) { Season.WINTER -> FallKind.SNOW; Season.SPRING -> FallKind.PETAL; Season.SUMMER -> null; else -> FallKind.LEAF }
+    val kind = fallFor(wanted, sky, weatherDrawn) ?: return
     val context = LocalContext.current
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Fx.load(context) } }
     val sim = remember(kind, target) { FallSim(kind, target) }
@@ -738,15 +743,20 @@ fun FestiveScene(
     nightsLit: Int = 8,
     target: SettleTarget = NoTarget,
     light: Color = Color.White,
+    sky: Sky? = null,
+    weatherDrawn: Boolean = false,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
-    // Festivals that also have things falling and landing.
-    val fall = when (festival) {
-        Festival.CHRISTMAS -> FallKind.SNOW
-        Festival.HALLOWEEN -> FallKind.LEAF
-        Festival.HOLI -> FallKind.POWDER
-        else -> null
-    }
+    // Festivals that also have things falling and landing, if the weather allows it.
+    val fall = fallFor(
+        when (festival) {
+            Festival.CHRISTMAS -> FallKind.SNOW
+            Festival.HALLOWEEN -> FallKind.LEAF
+            Festival.HOLI -> FallKind.POWDER
+            else -> null
+        },
+        sky, weatherDrawn,
+    )
     val context = LocalContext.current
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Fx.load(context) } }
     val sim = remember(fall, target) { fall?.let { FallSim(it, target) } }
