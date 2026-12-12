@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -534,7 +535,7 @@ fun GlassSettingsPanel(vm: HomeViewModel, alpha: Float, startOnQuick: Boolean = 
             WhatsNew.Item("Reporting a problem", "The security policy on Hew7's project page says how to report one privately."),
         )),
         "a_lic" to ("Licences" to listOf(
-            WhatsNew.Item("Hew7", context.getString(R.string.copyright)),
+            WhatsNew.Item("Hew7", stringResource(R.string.copyright)),
             WhatsNew.Item("Weather", "Weather data by Open-Meteo.com, under CC BY 4.0."),
             WhatsNew.Item("Fonts", "The fonts are under the SIL Open Font License."),
             WhatsNew.Item("Libraries", "Built with AndroidX, Jetpack Compose, Kotlin, Coil and OkHttp, under the Apache License 2.0."),

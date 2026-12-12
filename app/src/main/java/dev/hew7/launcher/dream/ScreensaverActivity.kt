@@ -1,5 +1,6 @@
 package dev.hew7.launcher.dream
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -41,6 +42,7 @@ class ScreensaverActivity : ComponentActivity() {
     // Wake on a full press made while the screensaver is showing. Some TVs act on Back when it goes
     // down, so the release of the press that opened us arrives here; ignore releases we never saw
     // pressed, and anything in the first half-second.
+    @SuppressLint("RestrictedApi") // lint false positive on overriding ComponentActivity.dispatchKeyEvent
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (SystemClock.uptimeMillis() - openedAt < 500) return true
         when (event.action) {

@@ -1,5 +1,6 @@
 package dev.hew7.launcher
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // Remote buttons with a job on the home screen (Settings, Apps, Menu...); see RemoteKeys.
+    @SuppressLint("RestrictedApi") // lint false positive on overriding ComponentActivity.dispatchKeyEvent
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         RemoteKeys.onKey(event) || super.dispatchKeyEvent(event)
 

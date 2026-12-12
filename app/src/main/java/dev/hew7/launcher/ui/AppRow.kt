@@ -365,7 +365,7 @@ fun AppSection(
                     onClick = { if (movingPkg != null) onMoveDone() else onLaunch(app.pkg) },
                     onLongClick = { if (movingPkg == null) onLongPress(app) },
                     modifier = Modifier
-                        .focusRequester(tileFocus.getOrPut(app.pkg) { FocusRequester() })
+                        .focusRequester(remember(app.pkg) { tileFocus.getOrPut(app.pkg) { FocusRequester() } })
                         .onFocusChanged {
                             if (it.isFocused) focusedPkg = app.pkg
                             else if (focusedPkg == app.pkg) focusedPkg = null
