@@ -51,28 +51,59 @@ ads, no tracking.
 
 ## Install
 
-You need a computer with [ADB](https://developer.android.com/tools/releases/platform-tools) and
-**USB debugging** turned on in the TV's Developer options.
+You set Hew7 up from another device on the same Wi-Fi as the TV: a Windows PC, a Mac, a Linux
+computer or an Android phone. It sends the TV [ADB](https://developer.android.com/tools/releases/platform-tools)
+commands over the network, and nothing is installed on the device itself apart from ADB. An iPhone
+or iPad can't do this: iOS can't run ADB.
 
-1. Download `Hew7.Launcher-<version>.apk` from [Releases](../../releases) into the `scripts` folder.
-2. Run this, replacing YOUR-TV-IP with your TV's IP address (Settings › Network and Internet):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\Hew7-Setup.ps1 -TvIp YOUR-TV-IP
-   ```
-   This installs Hew7, gives it the permissions only ADB can give, makes it the home screen and
-   screensaver, and saves your TV's original settings first.
-3. On the TV, switch on **Hew7 Helper** when the Accessibility page opens (optional, see below).
+**On the TV first:** Settings › System › About › select **Build** 7 times to unlock Developer
+options, then switch on **USB debugging** there (and **Network debugging** if it's listed). Note
+the TV's IP address (Settings › Network and Internet).
 
-To go back to the TV's own home screen, and optionally remove Hew7:
+**Get the files:** download this repository (Code › Download ZIP) and unzip it, then put
+`Hew7.Launcher-<version>.apk` from [Releases](../../releases) in its `scripts` folder.
+
+Then run Setup, replacing YOUR-TV-IP with your TV's IP address:
+
+| Device | Get ADB | Set up Hew7 |
+|---|---|---|
+| Windows | [Platform-Tools for Windows](https://developer.android.com/tools/releases/platform-tools), unzipped into `scripts` | `powershell -ExecutionPolicy Bypass -File scripts\Hew7-Setup.ps1 -TvIp YOUR-TV-IP` |
+| Mac | `brew install android-platform-tools` | `sh scripts/Hew7-Setup.sh YOUR-TV-IP` |
+| Linux | your package manager's `adb` or `android-tools` | `sh scripts/Hew7-Setup.sh YOUR-TV-IP` |
+| Android phone | the [Termux](https://f-droid.org/packages/com.termux/) app, then `pkg install android-tools unzip` | `sh scripts/Hew7-Setup.sh YOUR-TV-IP` (see below) |
+
+Setup installs Hew7, gives it the permissions only ADB can give, makes it the home screen and
+screensaver, and saves your TV's original settings first. On the TV, switch on **Hew7 Helper**
+when the Accessibility page opens (optional, see below).
+
+**From an Android phone:** in Termux, run `termux-setup-storage` once and allow it, then download
+the ZIP and the APK with the phone's browser and run:
+
+```sh
+cd ~ && unzip -o ~/storage/downloads/Hew7-Launcher-main.zip && cd Hew7-Launcher-main/scripts
+cp ~/storage/downloads/Hew7.Launcher-*.apk .
+sh Hew7-Setup.sh YOUR-TV-IP
+```
+
+**To update Hew7** later, put the new APK in `scripts` and run Setup again with `-Reinstall`
+(Windows) or `--reinstall` (Mac, Linux, phone).
+
+**To go back** to the TV's own home screen, and optionally remove Hew7:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\Hew7-Undo.ps1 -TvIp YOUR-TV-IP -Uninstall
 ```
+```sh
+sh scripts/Hew7-Undo.sh YOUR-TV-IP --uninstall
+```
+
+Either Undo puts back the settings saved by either Setup, as long as the backup file
+(`hew7-tv-backup-<TV address>.json` in `scripts`) is in the same folder.
 
 When you're done, turn **USB debugging** off again in the TV's Developer options: while it's on,
 any device you approve on the TV can control it (see [SECURITY.md](SECURITY.md)).
 
-Add `-DryRun` to either script to see what it would do. More in [`scripts/How to use.txt`](scripts/How%20to%20use.txt).
+Add `-DryRun` (Windows) or `--dry-run` to see what a script would do. More in [`scripts/How to use.txt`](scripts/How%20to%20use.txt).
 
 ## Hew7 Helper (optional)
 
