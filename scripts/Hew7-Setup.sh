@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
 done
 
 echo "Hew7 is provided 'as is', without warranty, and you use it at your own risk: this script"
-echo "changes your TV's settings over ADB (see Disclaimer in README.md and the Apache License 2.0)."
+echo "changes your TV's settings over ADB (see Disclaimer in README.md and the GPL-3.0 in LICENSE)."
 echo ""
 if [ -z "$APK" ]; then
     # The release download (Hew7.Launcher-2.1.4.apk...), newest first; Hew7.apk also works.

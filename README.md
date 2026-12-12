@@ -164,14 +164,27 @@ presses buttons on the TV's own settings screens for you. You are responsible fo
 network and the devices you allow to connect to them, including turning ADB off when you're done.
 To the extent the law allows, Hew7 Studio isn't liable for any damage or loss arising from using
 Hew7, including data loss, a TV that needs resetting, or security incidents such as unauthorised
-access to your TV or network. The binding terms are sections 7 (Disclaimer of Warranty) and 8
-(Limitation of Liability) of the [Apache License 2.0](LICENSE).
+access to your TV or network. The binding terms are sections 15 (Disclaimer of Warranty) and 16
+(Limitation of Liability) of the [GNU General Public License, version 3](LICENSE).
 
 Found a security problem? Report it privately; see [SECURITY.md](SECURITY.md).
 
+## Lawful use
+
+Hew7 Launcher comes with no warranty, as the GNU General Public License, version 3 says (sections 15
+and 16). Use it only on TVs and networks you own or are allowed to change, and within the law where
+you live. Hew7 Studio isn't responsible for how others use, change or share copies of Hew7.
+
 ## License and trademarks
 
-The source code is licensed under the [Apache License 2.0](LICENSE). © 2026 Hew7 Studio.
+The source code is licensed under the [GNU General Public License, version 3 only](LICENSE)
+(GPL-3.0-only), with [additional terms](ADDITIONAL-TERMS.md) under its section 7: anyone who shares
+a copy or a changed version must show "Based on Hew7 Launcher by Hew7 Studio" with a link to this
+repository, must not present it as the original or an official Hew7 product, and gets no rights to
+the Hew7 names or logos. © 2026 Hew7 Studio.
+
+Hew7 up to and including version 2.1.4 was released under the Apache License 2.0, and those
+releases stay under it. The GPL-3.0 and the additional terms apply from version 2.1.5 onwards.
 
 **"Hew7", "Hew7 Launcher", "Hew7 Studio" and the Hew7 logo are trademarks of Hew7 Studio and are
 not covered by the license.** If you build your own app from this code, give it a different name,

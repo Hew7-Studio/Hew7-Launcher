@@ -59,5 +59,5 @@ Plain-text (HTTP) network traffic is blocked.
 ## No warranty
 
 Hew7 is provided "as is", without warranty of any kind, and Hew7 Studio isn't liable for damage
-arising from its use, including security incidents, as set out in sections 7 and 8 of the
-[Apache License 2.0](LICENSE). See also the disclaimer in the [README](README.md#disclaimer).
+arising from its use, including security incidents, as set out in sections 15 and 16 of the
+[GNU General Public License, version 3](LICENSE). See also the disclaimer in the [README](README.md#disclaimer).
