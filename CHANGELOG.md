@@ -1,12 +1,15 @@
 # Hew7 changelog
 
-## Unreleased (new license)
+## 2.1.5 (new license)
 
 **License:** from now on Hew7 is free software under the GNU General Public License, version 3 only
 (GPL-3.0-only), with additional terms under its section 7 (see ADDITIONAL-TERMS.md): copies and
 changed versions must say "Based on Hew7 Launcher by Hew7 Studio" with a link to the repository,
 must not pass themselves off as the original, and get no rights to the Hew7 names or logos.
-Versions up to and including 2.1.4 stay under the Apache License 2.0.
+Versions up to and including 2.1.4 stay under the Apache License 2.0. Settings › About › Licences
+shows the new license.
+
+**Tidier code:** fixes for the warnings Android's code checker raised; nothing changes on screen.
 
 ## 2.1.4 (weather you can trust)
 
